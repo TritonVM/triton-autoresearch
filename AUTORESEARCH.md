@@ -702,7 +702,20 @@ information. The agent updates the status whenever it changes.
 
 | ID | Idea | Source | Specification | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| | | | | | |
+| I1 | Grinding before the FRI queries | [ethSTARK, §3.11.3 and Theorem 6](https://eprint.iacr.org/2021/582) | [specs/grinding.md](specs/grinding.md) | proposed | $z = 20$, $t = 80 \to 70$ |
+| I2 | STIR as the/a low-degree test | `triton-vm` commit `553da899`, "feat!: Add STIR as an alternative low-degree test" ([STIR paper](https://eprint.iacr.org/2024/390)) | | proposed | Jan Ferdinand Sauer's implementation was never merged because other work took priority. The change rebases it onto `master` and brings it into a mergeable state; it does not reimplement STIR |
+| I3 | BEEP: DEEP with $m$ out-of-domain samples instead of one | `ideas/beep.pdf`; [Bloemen–Garreta, ePrint 2026/2930](https://eprint.iacr.org/2026/2930) | | proposed | The abstract says $m = 2$ to 5 suffices in practice. Soundness needs only list decodability, not mutual correlated agreement |
+| I4 | Polygero: batch words with random low-degree polynomial challenges instead of a random linear combination | `ideas/polygero.pdf`; [Frigo–shelat, ePrint 2026/2481](https://eprint.iacr.org/2026/2481) | | proposed | Claims a proximity gap beyond the limits of scalar batching. Related: `ideas/affine-combiners.pdf`, [Chiesa et al., ePrint 2026/2863](https://eprint.iacr.org/2026/2863), affine combiners. BEEP (I3) also has an affine variant |
+| I5 | TIP-0010, Univariate Relativity: give the VM black-box access to polynomial commitments, so that programs can verify polynomial IOPs such as PLONK | `triton-vm:tips/tip-0010/tip-0010.md` | | proposed | TIP status: draft, created 2025-12-13 |
+| I6 | TIP-0008, Continuations: split the execution trace into segments that are proven separately, and link consecutive proofs through a commitment to the VM state | `triton-vm:tips/tip-0008/tip-0008.md` | | proposed | TIP status: draft, created 2023-08-10; [triton-vm#219](https://github.com/TritonVM/triton-vm/pull/219). Allowance A2 covers continuations |
+| I7 | LogUp-GKR for the Hash, Cascade and Lookup tables, and possibly the U32 table | [plafer, LogUp-GKR book](https://hackmd.io/@plafer/ByuGXywwC) (from the Miden VM implementation); [Papini–Haböck, ePrint 2023/1284](https://eprint.iacr.org/2023/1284) | | proposed | GKR proves the fractional sums of the lookups, so the prover need not commit to the helper columns. The book contains more details than the paper |
+| I8 | FRI folding by 4, 8 or 16 per round instead of 2 | agent | | proposed | Fewer folding rounds, hence fewer Merkle trees and authentication paths per query |
+| I9 | WHIR as the low-degree test | [Arnon–Chiesa–Fenzi–Yogev, ePrint 2024/1586](https://eprint.iacr.org/2024/1586) | | proposed | Follows STIR (I2); cheaper verification |
+| I10 | Tuning of protocol parameters, such as the FRI expansion factor $\rho^{-1}$, the length $\vert D_R \vert$ of the last codeword, the number of queries $t$, and the number of grinding bits | agent | | proposed | The parameters were chosen before the chapter Soundness existed |
+| I11 | Grinding in rounds other than the query round, such as the folding rounds or DEEP batching | [ethSTARK, Theorem 6](https://eprint.iacr.org/2021/582) | | proposed | In the conjectured regime, these terms are close to the query term; extends I1 |
+| I12 | Fewer rows per Tip5 permutation in the Hash table | agent | | proposed | Tip5 is immutable; its arithmetization is not |
+| I13 | New instructions for the inner loops of the recursive verifier, such as FRI folding or the DEEP update | agent | | proposed | Allowance A1 permits deleting the instructions they make obsolete |
+| I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | | proposed | Targets the RAM and Processor tables of the recursive verifier. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
 
 ## 5. Documentation
 
