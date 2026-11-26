@@ -1,0 +1,37 @@
+[package]
+name = "harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+# Standalone workspace: the harness is not part of any other repository's.
+[workspace]
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+rayon = "1"
+serde_json = "1"
+tasm-lib = { path = "../../tasm-lib/tasm-lib" }
+triton-vm = { path = "../../triton-vm/triton-vm", default-features = false, features = ["jemalloc"] }
+clap = { version = "4.6.10", features = ["derive"] }
+
+# With the default feature `no_profile`, triton-vm builds with its default
+# features, `no_profile` and `jemalloc`: the build that users of the crate get,
+# which the timed runs measure. Without it, the prover profiler is compiled in;
+# `measure` builds such a second binary for the prover profiles.
+[features]
+default = ["no_profile"]
+no_profile = ["triton-vm/no_profile"]
+
+# Every crate builds against the side-by-side clones, never against crates.io.
+[patch.crates-io]
+tasm-lib = { path = "../../tasm-lib/tasm-lib" }
+triton-vm = { path = "../../triton-vm/triton-vm" }
+twenty-first = { path = "../../twenty-first/twenty-first" }
+
+# Same release profile as triton-vm and tasm-lib.
+[profile.release]
+lto = "thin"
+build-override.opt-level = 3

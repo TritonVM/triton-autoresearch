@@ -82,8 +82,7 @@ since improvements also arrive by other routes.
 The *starting commit* is commit `0c0cea9b` of `triton-vm`. It contains the
 chapter [Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md) and the verifier's rejection
 of padded heights above $2^{28}$, so the soundness values of section
-[Soundness](#1-soundness) hold at it. It serves only as a fixed point from
-which the changelog tracks cumulative gains.
+[Soundness](#1-soundness) hold at it.
 
 ## 1. Soundness
 
@@ -261,7 +260,7 @@ in `triton-vm:specification/src/completeness.md` next to the chapter
 Soundness and linked from `triton-vm:specification/src/SUMMARY.md`, lists
 every source of completeness error with its probability and sums them into a
 bound on $\varepsilon_\mathsf{C}$. A change that adds or modifies a source of completeness error updates the
-chapter, and its changelog entry records $\log_2 \varepsilon_\mathsf{C}$
+chapter, and its comparison report records $\log_2 \varepsilon_\mathsf{C}$
 before and after.
 
 ### Zero-Knowledge
@@ -341,9 +340,9 @@ what the priority means for acceptance.
 | Metric | Symbol | Unit | Definition |
 | :--- | :--- | :--- | :--- |
 | Prover time, caching path | $T_\mathsf{C}$ | seconds | Wall-clock time of `VM::trace_execution` plus `Stark::prove`, with `TVM_LDE_TRACE=cache` |
-| Peak memory, caching path | $M_\mathsf{C}$ | bytes | Peak resident set size of the process during the same run |
+| Peak memory, caching path | $M_\mathsf{C}$ | GB ($10^9$ bytes) | Peak resident set size of the process during the same run |
 | Prover time, frugal path | $T_\mathsf{F}$ | seconds | As $T_\mathsf{C}$, with `TVM_LDE_TRACE=no_cache` |
-| Peak memory, frugal path | $M_\mathsf{F}$ | bytes | As $M_\mathsf{C}$, with `TVM_LDE_TRACE=no_cache` |
+| Peak memory, frugal path | $M_\mathsf{F}$ | GB ($10^9$ bytes) | As $M_\mathsf{C}$, with `TVM_LDE_TRACE=no_cache` |
 | Proof size | $S$ | bytes | Size of the encoded proof of the workload |
 | Maximal row count | $H$ | rows | Largest table height of one recursive verification; see [Row Counts](#row-counts) |
 
@@ -371,11 +370,11 @@ determines the padded height, which is the smallest power of two at least
 $H$.
 
 $H$ does not depend on the machine or on randomness, so it is measured once.
-Every measurement records all nine heights, not only $H$, sorted from largest
-to smallest. The table with the largest height is the *bottleneck*. The table
+Every measurement records all nine heights, not only $H$, in the fixed order
+Program, Processor, OpStack, Ram, JumpStack, Hash, Cascade, Lookup, U32. The table with the largest height is the *bottleneck*. The table
 with the second largest height is the *next bottleneck*: it becomes the
 bottleneck once a change brings the current bottleneck's height below it.
-Every changelog entry states both, with the ratio between their heights.
+Every comparison report states both, with the ratio between their heights.
 
 **The pair.** $(\text{claim}^*, \pi^*)$ is $(\text{claim}_j, \pi_j)$ of the
 workload defined below. It is generated on the fly by the measurement harness,
@@ -415,8 +414,7 @@ are measured on it.
 `triton-vm:triton-vm/src/example_programs.rs`, with public input $n$, where $n$ is the
 largest integer for which the padded height of the execution trace is
 $2^{20}$. The harness computes $n$ by binary search, so $n$ follows any change
-to the AIR that alters the trace length of $B$. Every changelog entry records
-$n$.
+to the AIR that alters the trace length of $B$.
 
 The index $j$ is expected to exist because the padded height of
 $\pi_{i+1}$ depends on $\pi_i$ only through the padded height of $\pi_i$, and
@@ -436,8 +434,9 @@ metrics. It is a Rust crate in the directory `harness/`. It depends on
 `triton-vm`, `tasm-lib` and `twenty-first` by path, through the side-by-side
 clones of section [Repositories](#repositories), and `[patch.crates-io]`
 entries make each of them build against the local clones of the others rather
-than against published versions. Every changelog entry records the commit of
-this repository, which fixes the harness. The harness is not yet written.
+than against published versions. Every measurement records the commit of
+this repository, which fixes the harness, and its `Cargo.lock` fixes every
+other dependency. `harness/README.md` explains how to run it.
 
 ### Measurement Procedure
 
@@ -450,7 +449,10 @@ comparable and states whose measurements decide.
    and threads, RAM size, kernel version, the transparent-huge-pages setting
    (`/sys/kernel/mm/transparent_hugepage/enabled`), the Rayon thread count, and
    an alias that the driver chooses for the machine, so that two entries can be
-   seen to come from the same machine.
+   seen to come from the same machine. Every measurement is one row in the
+   table of its machine, `measurements/<alias>.md`, below the record of the
+   machine. The harness appends a row only if the record of the machine on
+   which it runs equals the record in the file.
 2. **Same build.** Both sides are built with the same toolchain
    (`triton-vm:rust-toolchain.toml`), the same profile, and the same `RUSTFLAGS`.
    `-C target-cpu=native` is not used, so that the numbers reflect the build
@@ -474,15 +476,39 @@ comparable and states whose measurements decide.
 6. **Driver and maintainers measure.** The driver measures the change on
    their own machine, and there the change must improve performance, as
    section [When a Change Improves a Metric](#when-a-change-improves-a-metric)
-   defines. The maintainers then measure the change on each of their machines
-   listed in section [Running Totals](#running-totals), and there the change
-   must degrade no metric.
-7. **Report.** The harness writes the result of each comparison as a report,
-   in two forms: `reports/<YYYY-MM-DD>-<name>.json` for machines and
-   `reports/<YYYY-MM-DD>-<name>.md` for people. The report holds the machine
-   record of item 1, the commit of every repository, both measurements of
-   the predecessor, the measurement of the candidate, and all nine table
-   heights. The pull request to this repository includes both files.
+   defines. The maintainers then measure the change on each of their
+   machines, each of which has its table in `measurements/`, and there the
+   change must degrade no metric.
+7. **Report.** The harness decides the verdict of each comparison and
+   writes it to `reports/<YYYY-MM-DD>-<name>.json`: for every metric, the
+   two values of the predecessor, their mean, the value of the candidate and
+   the classification, and whether the change improves performance. The
+   agent writes the report for people, `reports/<YYYY-MM-DD>-<name>.md`,
+   from that file and the table of the machine. It holds
+   - the verdict, and a table of every metric with the values and the
+     classification from the JSON file;
+   - the machine record of item 1, and the three rows of the table of the
+     machine that hold both measurements of the predecessor and the
+     measurement of the candidate, each with the commit of every repository
+     and all nine table heights;
+   - for the predecessor and the candidate, the bottleneck and the next
+     bottleneck of section [Metrics](#metrics), with their heights and the
+     ratio between them.
+
+   If the change passes, the agent adds
+   - the soundness values: proven and conjectured $\lambda$ before and after
+     (section [Soundness](#1-soundness));
+   - $\log_2 \varepsilon_\mathsf{C}$ before and after (section
+     [Completeness](#completeness));
+   - the allowances that the change uses, and for each, how its conditions
+     were checked (section [Allowances](#allowances));
+   - anything a reader needs to reproduce or understand the result.
+
+   The agent copies every number from the JSON file or the table, and
+   computes none of the verdict itself.
+
+   The pull request to this repository includes both files and the new rows
+   of the table.
 
 ### When a Change Improves a Metric
 
@@ -510,42 +536,6 @@ makes the prover faster or leaner on either path, or lowers $H$, and makes
 none of these five metrics worse, improves performance if the proof grows by at most 50 %. A change that
 leaves all five other metrics neutral improves performance if it makes the proof
 smaller.
-
-### Running Totals
-
-A changelog entry compares a change with its predecessor. A *running total*
-compares the latest change with an earlier commit. It is meaningful only when
-both values are measured the same way.
-
-- **Row count and proof size.** $H$ and $S$ do not depend on the machine.
-  Every changelog entry states them for the starting commit too, and the
-  running total is the ratio of the candidate's value to the starting
-  commit's value.
-- **Time and memory.** $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$ and
-  $M_\mathsf{F}$ depend on the machine. This section holds one table for each
-  machine of the maintainers. Each row is one merged change, with the
-  predecessor's and the candidate's values on that machine, from the
-  maintainers' measurement of item 6 of section
-  [Measurement Procedure](#measurement-procedure). The first row of a table
-  is the earliest change measured on that machine. The maintainers may
-  measure earlier changes retroactively and add rows for them, so that the
-  table reaches further back. The running total on that
-  machine is the ratio of the candidate's value in the last row to the
-  predecessor's value in the first row.
-
-Only the maintainers add tables and rows. Each table has the following form.
-
-```markdown
-#### <machine alias>
-
-Machine: <record per section Measurement Procedure, item 1>
-
-| Date | Change | $T_\mathsf{C}$ | $M_\mathsf{C}$ | $T_\mathsf{F}$ | $M_\mathsf{F}$ |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| <YYYY-MM-DD> | <link to changelog entry> | <predecessor> → <candidate> | … | … | … |
-```
-
-No machines yet.
 
 ### Allowances
 
@@ -578,8 +568,8 @@ hold after it.
    joined segment. The proofs of a long execution can thus be combined
    recursively into one proof.
 
-The changelog entry states how each condition was checked, and the change of
-every metric.
+The comparison report of the change states how each condition was checked,
+and the change of every metric.
 
 ## 3. Immutable Parameters
 
@@ -616,8 +606,8 @@ the extension field and Tip5 are implemented in `twenty-first`.
      supplies a `StarkVerify` that does not use the instruction, and with that
      verifier the change satisfies section [Performance](#2-performance).
 
-  The changelog entry names the deleted instruction and how each condition
-  was checked.
+  The comparison report of the change names the deleted instruction and how
+  each condition was checked.
 
   | Instruction | Reason for deletion | Granted |
   | :--- | :--- | :--- |
@@ -762,12 +752,13 @@ the change back to the step named in parentheses, or ends it.
    against the predecessor. (Back to
    step 3 if a metric degrades and no allowance covers it. End the change if
    no further implementation idea remains; record why in the specification.)
-7. **Record.** Append an entry to section [Changelog](#7-changelog), and set
-   the idea's status to *passed*.
+7. **Record.** Complete the comparison report, per item 7 of section
+   [Measurement Procedure](#measurement-procedure). Append a row to section
+   [Changelog](#7-changelog), and set the idea's status to *passed*.
 8. **Make the pull requests.** Push the branches of this change to the
    driver's forks. For every repository the change modifies, and for this
    repository, draft the title and description of a pull request. Each
-   description links the changelog entry, the specification and the report of
+   description links the changelog row, the specification and the report of
    section [Measurement Procedure](#measurement-procedure), names the pull
    requests in the other repositories, and states the order in which they
    must be merged. Hand the drafts to the driver, who reviews them and opens
@@ -785,38 +776,29 @@ a pull request to this repository alone.
 
 ## 7. Changelog
 
-This section is owned by the agents. It is append-only: an entry, once
-written, is never edited, except to add a line *Superseded by* pointing at a
-later entry. The maintainers may edit it; an agent does not.
+The changelog has one row for every idea whose change passed all steps of
+section [Process](#6-process). The row reports the *relative improvement* of
+five metrics, from the comparison of the change with its predecessor on the
+driver's machine. For a metric with predecessor value $x$ and candidate value
+$y$, the relative improvement is $100 \cdot (x - y) / x$ percent. It is
+positive if the change lowers the metric, which is an improvement for every
+metric of section [Metrics](#metrics). The agent computes it from the
+predecessor's mean and the candidate's value in the JSON file of the
+comparison, and rounds it to two decimals.
 
-Each entry has the following form.
+The five metrics are the prover time and the peak memory of the caching path
+and of the frugal path, all four measured on the workload, two-to-one
+recursive verification; and the maximal row count, measured on single
+recursive verification. Proof size is not reported. The comparison report,
+which the row links, holds everything else about the change (section
+[Measurement Procedure](#measurement-procedure), item 7).
 
-```markdown
-### <YYYY-MM-DD> <title>
+This section is owned by the agents. It is append-only: a row, once written,
+is never edited, except to append *superseded by* and the ID of a later idea
+to its column Idea. The maintainers may edit it; an agent does not.
 
-- Commits, as <predecessor>..<candidate>, with the pull request once opened;
-  a repository the change does not modify gets its predecessor alone:
-  - triton-vm: <…>
-  - tasm-lib: <…>
-  - twenty-first: <…>
-  - triton-autoresearch: <…>
-- Machine: <record per section Measurement Procedure, item 1>
-- Report: <links to reports/<YYYY-MM-DD>-<name>.json and .md>
-- Base input: $n$
-- Table heights of $V_1$, largest first: <Table: height, …>; bottleneck <table>, next bottleneck <table>, ratio <h₂/h₁>
-- Source: <link to specs/<name>.md>
-- Soundness: proven λ <before> → <after>; conjectured λ <before> → <after>
-- Completeness: log₂ ε_C <before> → <after>
-- Allowances used: <IDs, or "none">
-- Metrics, on the driver's machine. The *predecessor* decides acceptance.
-  The *start* is the starting commit, given for $H$ and $S$ only; section
-  [Running Totals](#running-totals) explains why:
-
-  | Metric | Start | Predecessor | Candidate | Candidate / predecessor | Candidate / start |
-  | :--- | ---: | ---: | ---: | ---: | ---: |
-
-- Notes: <anything a reader needs to reproduce or understand the result>
-```
+| Date | Idea | Report | Time, caching | Time, frugal | Memory, caching | Memory, frugal | Max rows |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 
 No entries yet.
 

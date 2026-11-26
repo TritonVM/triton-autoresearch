@@ -9,7 +9,9 @@ A driver forks the repositories involved, lets the agent produce changes, and pr
 - `specs/`: one specification per idea that a change implements.
 - `rejected/`: one report per rejected idea, explaining why, so that it is not tried again without new information.
 - [audit-air-soundness.md](audit-air-soundness.md): the AIR audit that the rules require for changes to the AIR.
-- `harness/`: the measurement harness (not yet written).
+- [harness/](harness/README.md): the measurement harness.
+- `measurements/`: one table of measurements per machine, which the harness appends to.
+- `profiles/`: the profiles that the harness writes with each measurement. Git ignores this directory.
 
 ## Getting Started
 
