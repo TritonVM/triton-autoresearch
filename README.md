@@ -27,3 +27,9 @@ Then point your agent at `AUTORESEARCH.md`.
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+
+## Contributing
+
+Contributions are invited. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+By submitting a contribution, you confirm that you have the right to license it on these terms. If an AI agent produced the contribution, the human who directed the agent is the contributor: they make this grant and take responsibility for the content. Do not copy third-party material, including text from the sources in `ideas/`, into tracked files unless its license permits redistribution under the terms above.
