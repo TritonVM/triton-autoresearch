@@ -16,9 +16,18 @@
 //! | `#` | The number of the row, starting at 1. The command `compare` refers to rows by their number. |
 //! | Date | Date and time of the measurement, `YYYY-MM-DD HH:MM`. |
 //! | triton-vm, tasm-lib, twenty-first, harness | The commit of each repository, abbreviated to 8 hexadecimal digits, with the suffix `-dirty` if tracked files differ from it. The column harness holds the commit of this repository. |
-//! | Time, caching (s) to Proof size (bytes) | Five of the six metrics, the fields of [`Metrics`] in their order. |
+//! | Time, caching (s) to Proof size (bytes) | Five of the six metrics, the fields of [`Metrics`] in their order. Each time cell also holds the clock speed in parentheses (see below). |
 //! | Max rows | The sixth metric: the largest of the nine table heights. |
-//! | Prog to U32 | The nine table heights of the single verifier, abbreviated as [`TABLES`] lists them. |
+//! | Prog to U32 | The nine table heights of the workload's execution trace, abbreviated as [`TABLES`] lists them. |
+//!
+//! # Clock speed
+//!
+//! Each time cell reads `<seconds> (<clock speed> Hz)`, for example
+//! `86.62 (12105 Hz)`. The clock speed is the padded height of the workload
+//! divided by the prover time: the number of padded trace rows the prover
+//! handles per second. The padded height is the value of the column Max
+//! rows rounded up to a power of two ([`measure::padded_height`]). The clock
+//! speed is derived from the other cells, so reading a row back ignores it.
 
 use std::fs;
 use std::path::PathBuf;
@@ -29,6 +38,7 @@ use tasm_lib::triton_vm::prelude::TableId;
 use crate::machine;
 use crate::machine::Commits;
 use crate::machine::Machine;
+use crate::measure;
 use crate::measure::Measurement;
 use crate::measure::Metrics;
 
@@ -54,9 +64,9 @@ const LEADING_COLUMNS: [&str; 12] = [
     "tasm-lib",
     "twenty-first",
     "harness",
-    "Time, caching (s)",
+    "Time, caching (s, clock Hz)",
     "Memory, caching (GB)",
-    "Time, frugal (s)",
+    "Time, frugal (s, clock Hz)",
     "Memory, frugal (GB)",
     "Proof size (bytes)",
     "Max rows",
@@ -89,7 +99,7 @@ pub fn machine_record(machine: &Machine) -> String {
          - Transparent huge pages: `{}`\n\
          - Rayon threads: {}\n\
          - Compiler: {}\n\n\
-         The last nine columns are the table heights of the single verifier: {}.\n\n",
+         The last nine columns are the table heights of the workload: {}.\n\n",
         machine.alias,
         machine.cpu,
         machine.cores,
@@ -137,15 +147,28 @@ pub fn format_row(number: usize, measurement: &Measurement) -> String {
         commits.tasm_lib.clone(),
         commits.twenty_first.clone(),
         commits.harness.clone(),
-        format!("{:.2}", metrics.time_caching),
+        time_cell(metrics.time_caching, table_heights),
         format!("{:.2}", metrics.memory_caching),
-        format!("{:.2}", metrics.time_frugal),
+        time_cell(metrics.time_frugal, table_heights),
         format!("{:.2}", metrics.memory_frugal),
         metrics.proof_size.to_string(),
         metrics.max_row_count.to_string(),
     ];
     cells.extend(table_heights.iter().map(ToString::to_string));
     format!("| {} |\n", cells.join(" | "))
+}
+
+/// A time cell: `seconds` with two decimals, followed by the clock speed in
+/// Hz, the padded height of the trace with `table_heights` divided by
+/// `seconds`, rounded to an integer. See [Clock speed](self#clock-speed).
+fn time_cell(seconds: f64, table_heights: &[usize; 9]) -> String {
+    let clock_speed = measure::padded_height(table_heights) as f64 / seconds;
+    format!("{seconds:.2} ({clock_speed:.0} Hz)")
+}
+
+/// The seconds of a time cell, without the clock speed that follows them.
+fn seconds_of(cell: &str) -> &str {
+    cell.split_once(' ').map_or(cell, |(seconds, _)| seconds)
 }
 
 /// Read one line of the Markdown table back into its row number and
@@ -182,9 +205,9 @@ fn parse_row(line: &str) -> Result<(usize, Measurement), String> {
             harness: cells[5].to_string(),
         },
         metrics: Metrics {
-            time_caching: parse(cells[6])?,
+            time_caching: parse(seconds_of(cells[6]))?,
             memory_caching: parse(cells[7])?,
-            time_frugal: parse(cells[8])?,
+            time_frugal: parse(seconds_of(cells[8]))?,
             memory_frugal: parse(cells[9])?,
             proof_size: parse(cells[10])?,
             max_row_count: parse(cells[11])?,

@@ -46,6 +46,7 @@ use tasm_lib::triton_vm::profiler;
 
 use crate::programs::ProvenClaim;
 use crate::programs::SecretWitness;
+use crate::table::TABLES;
 
 /// The randomness seed of every proof that the harness generates. With a
 /// fixed seed, a proof is a function of the code, the program and its input
@@ -64,6 +65,9 @@ pub struct ProverJob {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProverOutput {
     pub proof: Proof,
+    /// The heights of the nine tables of the execution trace, in the order of
+    /// [`TABLES`].
+    pub table_heights: [usize; 9],
     /// Wall-clock time of `VM::trace_execution` plus `Prover::prove`, in
     /// seconds.
     pub seconds: f64,
@@ -85,9 +89,11 @@ impl<W: SecretWitness> From<&W> for ProverJob {
 
 impl ProverJob {
     /// Run the program and prove the claim in this process, with the default
-    /// STARK parameters and randomness seed [`SEED`]. Panics if the program
-    /// crashes or its output differs from the claim's.
-    pub fn prove(&self) -> Proof {
+    /// STARK parameters and randomness seed [`SEED`]. Returns the proof and
+    /// the heights of the nine tables of the execution trace, in the order of
+    /// [`TABLES`]. Panics if the program crashes or its output differs from
+    /// the claim's.
+    pub fn prove(&self) -> (Proof, [usize; 9]) {
         let input = self.claim.input.clone().into();
         let (aet, output) =
             VM::trace_execution(self.program.clone(), input, self.nondeterminism.clone()).unwrap();
@@ -95,10 +101,12 @@ impl ProverJob {
             output, self.claim.output,
             "the program's output differs from the claim"
         );
-        Prover::new(Stark::default())
+        let table_heights = TABLES.map(|(table, _)| aet.height_of_table(table));
+        let proof = Prover::new(Stark::default())
             .set_randomness_seed_which_may_break_zero_knowledge(SEED)
             .prove(&self.claim, &aet)
-            .unwrap()
+            .unwrap();
+        (proof, table_heights)
     }
 
     /// Prove this job in a separate process, by running `binary prove`, and
@@ -174,7 +182,7 @@ pub fn prove_job_from_stdin(profile: Option<&Path>) {
         profiler::start("proving");
     }
     let start = Instant::now();
-    let proof = job.prove();
+    let (proof, table_heights) = job.prove();
     let seconds = start.elapsed().as_secs_f64();
     if let Some(path) = profile {
         fs::write(path, profiler::finish().to_string()).unwrap();
@@ -182,6 +190,7 @@ pub fn prove_job_from_stdin(profile: Option<&Path>) {
 
     let output = ProverOutput {
         proof,
+        table_heights,
         seconds,
         peak_rss_bytes: peak_rss_bytes(),
         rayon_threads: rayon::current_num_threads(),

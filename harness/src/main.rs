@@ -9,10 +9,11 @@
 //! - the six metrics of section *Metrics*, as the fields of
 //!   [`measure::Metrics`]: the prover time and the peak memory on the caching
 //!   path (`time_caching`, `memory_caching`), the same two on the frugal path
-//!   (`time_frugal`, `memory_frugal`), the largest table height of the single
-//!   verifier (`max_row_count`), and the size of the proof of the workload
-//!   (`proof_size`);
-//! - the nine table heights of the single verifier;
+//!   (`time_frugal`, `memory_frugal`), the largest table height of the
+//!   workload's execution trace (`max_row_count`), and the size of the proof
+//!   of the workload (`proof_size`), all measured on the workload, two-to-one
+//!   recursive verification;
+//! - the nine table heights of the workload's execution trace;
 //! - the date, and the commit of every repository.
 //!
 //! Every measurement is one row in the table of the machine it was taken on,

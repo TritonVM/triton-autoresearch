@@ -45,17 +45,20 @@ Linux a child's `ru_maxrss` includes the parent's peak at the time of `fork`;
    compiled in;
 2. computes the base input by binary search;
 3. proves the recursion chain `chain[0]` to `chain[j + 1]`;
-4. runs the single verifier on `chain[j]`, for the nine table heights and the
-   VM profile;
+4. runs the single verifier on `chain[j]` for the VM profile, and records
+   nothing else from it;
 5. proves the workload, the two-to-one verifier on two copies of `chain[j]`,
-   once with `TVM_LDE_TRACE=cache` and once with `TVM_LDE_TRACE=no_cache`;
+   once with `TVM_LDE_TRACE=cache` and once with `TVM_LDE_TRACE=no_cache`,
+   for the time, the peak memory and the nine table heights of the workload;
 6. proves the workload twice more with the profiling build, untimed, for the
    prover profiles.
 
 The command appends the measurement as one row to the table of the machine,
 `measurements/<machine alias>.md`. A row holds the date, the commit of every
 repository (with `-dirty` if tracked files are modified), the six metrics,
-and the nine table heights. The machine record stands once, above the table.
+and the nine table heights of the workload. Each time cell also shows the
+clock speed, the padded height divided by the time, for example
+`86.62 (12105 Hz)`. The machine record stands once, above the table.
 If the record of the machine no longer matches the record in the file, for
 example after a kernel update, the command fails, and the driver chooses a
 new alias.

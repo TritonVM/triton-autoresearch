@@ -329,8 +329,7 @@ A proof of soundness is *verified* when all of the following succeed.
 ### Metrics
 
 The performance of the proof system is measured on one workload, two-to-one
-recursive verification, by five metrics, and on one auxiliary computation,
-single recursive verification, by a sixth. Lower is better for each.
+recursive verification, by six metrics. Lower is better for each.
 
 Proof size has lower priority than every other metric, present or future.
 The other metrics share one priority. Section
@@ -344,7 +343,7 @@ what the priority means for acceptance.
 | Prover time, frugal path | $T_\mathsf{F}$ | seconds | As $T_\mathsf{C}$, with `TVM_LDE_TRACE=no_cache` |
 | Peak memory, frugal path | $M_\mathsf{F}$ | GB ($10^9$ bytes) | As $M_\mathsf{C}$, with `TVM_LDE_TRACE=no_cache` |
 | Proof size | $S$ | bytes | Size of the encoded proof of the workload |
-| Maximal row count | $H$ | rows | Largest table height of one recursive verification; see [Row Counts](#row-counts) |
+| Maximal row count | $H$ | rows | Largest table height of the execution trace of the workload; see [Row Counts](#row-counts) |
 
 The *caching path* and the *frugal path* are the two ways the prover can run.
 The caching path stores the low-degree extended trace; the frugal path
@@ -359,15 +358,14 @@ threads, and on the kernel's setting for transparent huge pages. Every recorded
 memory value is therefore accompanied by a description of the machine, as
 section [Measurement Procedure](#measurement-procedure) specifies.
 
-**Row counts.** <a id="row-counts"></a> The *single verifier* $V_1$ is the
-Triton VM program that reads one claim and one proof from memory, runs
-tasm-lib's `StarkVerify` on them, and halts. Its input is one fixed pair
-$(\text{claim}^*, \pi^*)$. Executing $V_1$ on it yields an algebraic
+**Row counts.** <a id="row-counts"></a> Executing the two-to-one verifier
+$V_2$ on the input of the workload, both defined below, yields an algebraic
 execution trace, whose method `height_of_table` gives the height of each of
 the nine tables: Program, Processor, OpStack, Ram, JumpStack, Hash, Cascade,
 Lookup and U32. The metric $H$ is the largest of these nine heights. It
 determines the padded height, which is the smallest power of two at least
-$H$.
+$H$. The table of measurements also shows each prover time as a clock speed:
+the padded height divided by the time, in Hz.
 
 $H$ does not depend on the machine or on randomness, so it is measured once.
 Every measurement records all nine heights, not only $H$, in the fixed order
@@ -375,6 +373,13 @@ Program, Processor, OpStack, Ram, JumpStack, Hash, Cascade, Lookup, U32. The tab
 with the second largest height is the *next bottleneck*: it becomes the
 bottleneck once a change brings the current bottleneck's height below it.
 Every comparison report states both, with the ratio between their heights.
+
+**The single verifier.** The *single verifier* $V_1$ is the Triton VM
+program that reads one claim and one proof from memory, runs tasm-lib's
+`StarkVerify` on them, and halts. It is not measured. It defines the
+agreement of the two verifiers (section [Soundness](#1-soundness)), and each
+measurement records its VM profile: the clock cycles of every TASM procedure.
+Its input is one fixed pair $(\text{claim}^*, \pi^*)$.
 
 **The pair.** $(\text{claim}^*, \pi^*)$ is $(\text{claim}_j, \pi_j)$ of the
 workload defined below. It is generated on the fly by the measurement harness,
@@ -787,9 +792,8 @@ predecessor's mean and the candidate's value in the JSON file of the
 comparison, and rounds it to two decimals.
 
 The five metrics are the prover time and the peak memory of the caching path
-and of the frugal path, all four measured on the workload, two-to-one
-recursive verification; and the maximal row count, measured on single
-recursive verification. Proof size is not reported. The comparison report,
+and of the frugal path, and the maximal row count, all measured on the
+workload, two-to-one recursive verification. Proof size is not reported. The comparison report,
 which the row links, holds everything else about the change (section
 [Measurement Procedure](#measurement-procedure), item 7).
 

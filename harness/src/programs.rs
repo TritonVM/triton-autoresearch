@@ -165,8 +165,9 @@ impl BaseWitness {
     }
 }
 
-/// The single verifier of section *Metrics*, paragraph *Row counts*: it runs
-/// `StarkVerify` on the one pair of a [`SingleVerifierWitness`].
+/// The single verifier of section *Metrics*, paragraph *The single
+/// verifier*: it runs `StarkVerify` on the one pair of a
+/// [`SingleVerifierWitness`]. It is not measured; `measure` profiles it.
 #[derive(Debug, Clone, Copy)]
 pub struct SingleVerifier;
 
@@ -333,7 +334,7 @@ mod tests {
 
     fn proven_base_claim() -> ProvenClaim {
         let job = ProverJob::from(&BaseWitness { n: 10 });
-        let proof = job.prove();
+        let (proof, _) = job.prove();
         ProvenClaim {
             claim: job.claim,
             proof,

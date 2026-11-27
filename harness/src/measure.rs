@@ -14,12 +14,14 @@
 //!    `proof_size`. The base input, `j` and the padded heights of the chain
 //!    go to standard error, where they help a reader of the log but are not
 //!    recorded.
-//! 3. Run the single verifier on `chain[j]`: once for the nine table heights,
-//!    the largest of which is `max_row_count`, and once for the VM profile.
+//! 3. Run the single verifier on `chain[j]` for the VM profile. Nothing of
+//!    this run is recorded in the table.
 //! 4. Prove the workload, the two-to-one verifier on two copies of
 //!    `chain[j]`, with `TVM_LDE_TRACE=cache`, for `time_caching` and
 //!    `memory_caching`, and with `TVM_LDE_TRACE=no_cache`, for `time_frugal`
-//!    and `memory_frugal`. Check that both proofs equal `chain[j + 1]`.
+//!    and `memory_frugal`. The prover process also reports the nine table
+//!    heights of the workload's execution trace, the largest of which is
+//!    `max_row_count`. Check that both proofs equal `chain[j + 1]`.
 //! 5. Prove the workload on each prover path once more with the profiling
 //!    build, untimed, for the prover profiles.
 //! 6. Append the [`Measurement`] as a row to the table of the machine (module
@@ -63,7 +65,6 @@ use crate::programs::TwoToOneVerifierWitness;
 use crate::prover;
 use crate::prover::ProverJob;
 use crate::table;
-use crate::table::TABLES;
 
 /// The number of proofs at which [`recursion_chain`] panics if the padded
 /// height is still changing. Section *Metrics* expects `j` to be 1 or 2, so
@@ -77,8 +78,9 @@ pub struct Measurement {
     pub date: String,
     pub commits: Commits,
     pub metrics: Metrics,
-    /// The heights of the nine tables in the trace of the single verifier on
-    /// `chain[j]`, in the order of [`TABLES`].
+    /// The heights of the nine tables in the execution trace of the workload,
+    /// the two-to-one verifier on two copies of `chain[j]`, in the order of
+    /// [`TABLES`](crate::table::TABLES).
     pub table_heights: [usize; 9],
 }
 
@@ -96,7 +98,7 @@ pub struct Metrics {
     /// The size of the encoded proof of the workload, `chain[j + 1]`, in
     /// bytes.
     pub proof_size: usize,
-    /// The largest of the nine table heights of the single verifier.
+    /// The largest of the nine table heights of the workload.
     pub max_row_count: usize,
 }
 
@@ -139,8 +141,7 @@ pub fn measure(alias: &str) -> Result<(), String> {
         proof: pair.proof.clone(),
         claim: pair.claim.clone(),
     };
-    eprintln!("running the single verifier on chain[{j}]");
-    let table_heights = table_heights(&single_verifier);
+    eprintln!("profiling the single verifier on chain[{j}]");
     let (_, vm_profile) = VM::profile(
         single_verifier.program(),
         single_verifier.standard_input(),
@@ -172,7 +173,14 @@ pub fn measure(alias: &str) -> Result<(), String> {
         .chain(&profiled_runs)
     {
         assert_eq!(&run.proof, workload_proof, "proving is not deterministic");
+        assert_eq!(run.table_heights, caching_run.table_heights);
     }
+    let table_heights = caching_run.table_heights;
+    assert_eq!(
+        padded_height(&table_heights),
+        workload_proof.padded_height().unwrap(),
+        "the padded height derived from the table heights differs from the proof's"
+    );
     assert_eq!(caching_run.rayon_threads, frugal_run.rayon_threads);
 
     let measurement = Measurement {
@@ -258,15 +266,9 @@ fn recursion_chain(base: &BaseWitness, prover: &Path) -> Vec<ProvenClaim> {
     }
 }
 
-/// Run the single verifier on `single_verifier` and return the heights of the
-/// nine tables of its execution trace, in the order of [`TABLES`]. The
-/// largest of them is the metric `max_row_count`.
-fn table_heights(single_verifier: &SingleVerifierWitness) -> [usize; 9] {
-    let (aet, _) = VM::trace_execution(
-        single_verifier.program(),
-        single_verifier.standard_input(),
-        single_verifier.nondeterminism(),
-    )
-    .unwrap();
-    TABLES.map(|(table, _)| aet.height_of_table(table))
+/// The padded height of an execution trace with the nine table heights
+/// `table_heights`: the largest of them rounded up to a power of two, as
+/// triton-vm's `AlgebraicExecutionTrace::padded_height` computes it.
+pub fn padded_height(table_heights: &[usize; 9]) -> usize {
+    table_heights.iter().max().unwrap().next_power_of_two()
 }
