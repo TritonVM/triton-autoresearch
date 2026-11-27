@@ -15,10 +15,10 @@
 //! | :--- | :--- |
 //! | `#` | The number of the row, starting at 1. The command `compare` refers to rows by their number. |
 //! | Date | Date and time of the measurement, `YYYY-MM-DD HH:MM`. |
-//! | Commits | The commits of triton-vm, tasm-lib, twenty-first and this repository, which fixes the harness, in that order: `<commit> / <commit> / <commit> / <commit>`. Each commit has 8 hexadecimal digits, with the suffix `-dirty` if tracked files differ from it. |
+//! | commits (tvm/tl/tf/th) | The commits of triton-vm (tvm), tasm-lib (tl), twenty-first (tf) and this repository, which fixes the harness (th), in that order: `<commit> / <commit> / <commit> / <commit>`. Each commit has 8 hexadecimal digits, with the suffix `-dirty` if tracked files differ from it. |
 //! | Time, caching (s) to Proof size (bytes) | Five of the six metrics, the fields of [`Metrics`] in their order. Each time cell also holds the clock speed in parentheses (see below). |
 //! | Max rows | The sixth metric: the largest of the nine table heights. |
-//! | log2(padded height) | The base-2 logarithm of the padded height, which is Max rows rounded up to a power of two ([`measure::padded_height`]). Derived from Max rows; reading a row back ignores it. |
+//! | log2 PH | The base-2 logarithm of the padded height, which is Max rows rounded up to a power of two ([`measure::padded_height`]). Derived from Max rows; reading a row back ignores it. |
 //! | Prog to U32 | The nine table heights of the workload's execution trace, abbreviated as [`TABLES`] lists them. |
 //!
 //! # Clock speed
@@ -61,14 +61,14 @@ pub const TABLES: [(TableId, &str); 9] = [
 const LEADING_COLUMNS: [&str; 10] = [
     "#",
     "Date",
-    "Commits (triton-vm / tasm-lib / twenty-first / harness)",
+    "commits (tvm/tl/tf/th)",
     "Time, caching (s, clock Hz)",
     "Memory, caching (GB)",
     "Time, frugal (s, clock Hz)",
     "Memory, frugal (GB)",
     "Proof size (bytes)",
     "Max rows",
-    "log2(padded height)",
+    "log2 PH",
 ];
 
 const NUM_COLUMNS: usize = LEADING_COLUMNS.len() + TABLES.len();
@@ -98,7 +98,10 @@ pub fn machine_record(machine: &Machine) -> String {
          - Transparent huge pages: `{}`\n\
          - Rayon threads: {}\n\
          - Compiler: {}\n\n\
-         The last nine columns are the table heights of the workload: {}.\n\n",
+         The commits are those of tvm = triton-vm, tl = tasm-lib, tf = twenty-first \
+         and th = triton-autoresearch, which fixes the harness. log2 PH is the base-2 \
+         logarithm of the padded height. The last nine columns are the table heights \
+         of the workload: {}.\n\n",
         machine.alias,
         machine.cpu,
         machine.cores,
