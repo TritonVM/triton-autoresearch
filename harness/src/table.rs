@@ -4,7 +4,8 @@
 //! Every measurement is one row of the table of the machine it was taken on.
 //! The file starts with the record of the machine, followed by the table. The
 //! command `measure` appends a row only if the record of the machine it runs
-//! on equals the record in the file. All rows of one file are therefore
+//! on equals the record in the file, except that the RAM size may differ by
+//! up to 1 %. All rows of one file are therefore
 //! comparable, as `AUTORESEARCH.md`, section *Measurement Procedure*, item 1,
 //! requires. If the record changes, for example after a kernel update, the
 //! driver chooses a new alias.
@@ -231,17 +232,20 @@ fn parse_row(line: &str) -> Result<(usize, Measurement), String> {
 
 /// Append `measurement` to the table of `machine`, creating the file if it
 /// does not exist, and return the number of the new row. Fails if the file
-/// holds a different machine record.
+/// holds a different machine record, where the RAM size may differ by up to
+/// 1 % ([`with_ram_of_file`]).
 pub fn append(machine: &Machine, measurement: &Measurement) -> Result<usize, String> {
     let path = path(&machine.alias);
-    let header = machine_record(machine) + &column_header();
-    let content = match fs::read_to_string(&path) {
-        Ok(content) => content,
-        Err(_) => {
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            header.clone()
-        }
+    let content = fs::read_to_string(&path).ok();
+    let machine = match &content {
+        Some(content) => with_ram_of_file(machine, content),
+        None => machine.clone(),
     };
+    let header = machine_record(&machine) + &column_header();
+    let content = content.unwrap_or_else(|| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        header.clone()
+    });
     let Some(rows) = content.strip_prefix(&header) else {
         return Err(format!(
             "The machine record in {} differs from the record of this machine:\n\n{header}\n\
@@ -259,6 +263,30 @@ pub fn append(machine: &Machine, measurement: &Measurement) -> Result<usize, Str
     )
     .unwrap();
     Ok(number)
+}
+
+/// `machine` with the RAM size recorded in the table file `content`, if the
+/// two sizes differ by at most 1 % of the file's; otherwise `machine`
+/// unchanged.
+///
+/// The RAM size, `MemTotal` of `/proc/meminfo`, drifts by a few pages
+/// between runs as the kernel reserves memory. Without this tolerance, the
+/// record of the same machine would differ from the file's after such a
+/// drift, and [`append`] would refuse the row.
+fn with_ram_of_file(machine: &Machine, content: &str) -> Machine {
+    let mut machine = machine.clone();
+    let file_ram = content.lines().find_map(|line| {
+        line.strip_prefix("- RAM: ")?
+            .strip_suffix(" bytes")?
+            .parse::<u64>()
+            .ok()
+    });
+    if let Some(file_ram) = file_ram
+        && 100 * file_ram.abs_diff(machine.ram_bytes) <= file_ram
+    {
+        machine.ram_bytes = file_ram;
+    }
+    machine
 }
 
 /// Read the file `measurements/<alias>.md`, and return its measurements, the
@@ -313,5 +341,17 @@ mod tests {
         let (number, parsed) = parse_row(&format_row(7, &measurement)).unwrap();
         assert_eq!(number, 7);
         assert_eq!(parsed, measurement);
+    }
+
+    #[test]
+    fn ram_may_differ_by_one_percent() {
+        let machine = machine::this_machine("test", 1);
+        let file = |ram: u64| format!("- RAM: {ram} bytes\n");
+        let ram = machine.ram_bytes;
+        assert_eq!(
+            with_ram_of_file(&machine, &file(ram - 4096)).ram_bytes,
+            ram - 4096
+        );
+        assert_eq!(with_ram_of_file(&machine, &file(ram / 2)).ram_bytes, ram);
     }
 }

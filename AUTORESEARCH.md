@@ -457,7 +457,9 @@ comparable and states whose measurements decide.
    seen to come from the same machine. Every measurement is one row in the
    table of its machine, `measurements/<alias>.md`, below the record of the
    machine. The harness appends a row only if the record of the machine on
-   which it runs equals the record in the file.
+   which it runs equals the record in the file, except that the RAM size may
+   differ by up to 1 %: the size that the kernel reports drifts by a few
+   pages between runs.
 2. **Same build.** Both sides are built with the same toolchain
    (`triton-vm:rust-toolchain.toml`), the same profile, and the same `RUSTFLAGS`.
    `-C target-cpu=native` is not used, so that the numbers reflect the build
