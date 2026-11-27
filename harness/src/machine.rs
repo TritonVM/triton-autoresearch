@@ -111,7 +111,10 @@ impl Commits {
 /// it. Changes inside the subdirectories `excluded` do not count.
 fn commit(directory: &Path, excluded: &[&str]) -> String {
     let directory = directory.to_str().unwrap();
-    let mut commit = command_output("git", &["-C", directory, "rev-parse", "--short=8", "HEAD"]);
+    // The first 8 digits of the full hash. `git rev-parse --short=8` would
+    // give more digits where 8 are ambiguous in the repository.
+    let mut commit = command_output("git", &["-C", directory, "rev-parse", "HEAD"]);
+    commit.truncate(8);
     let exclusions: Vec<String> = excluded.iter().map(|d| format!(":(exclude){d}")).collect();
     let mut status = vec![
         "-C",

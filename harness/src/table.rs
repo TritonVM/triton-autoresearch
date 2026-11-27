@@ -15,9 +15,10 @@
 //! | :--- | :--- |
 //! | `#` | The number of the row, starting at 1. The command `compare` refers to rows by their number. |
 //! | Date | Date and time of the measurement, `YYYY-MM-DD HH:MM`. |
-//! | triton-vm, tasm-lib, twenty-first, harness | The commit of each repository, abbreviated to 8 hexadecimal digits, with the suffix `-dirty` if tracked files differ from it. The column harness holds the commit of this repository. |
+//! | Commits | The commits of triton-vm, tasm-lib, twenty-first and this repository, which fixes the harness, in that order: `<commit> / <commit> / <commit> / <commit>`. Each commit has 8 hexadecimal digits, with the suffix `-dirty` if tracked files differ from it. |
 //! | Time, caching (s) to Proof size (bytes) | Five of the six metrics, the fields of [`Metrics`] in their order. Each time cell also holds the clock speed in parentheses (see below). |
 //! | Max rows | The sixth metric: the largest of the nine table heights. |
+//! | log2(padded height) | The base-2 logarithm of the padded height, which is Max rows rounded up to a power of two ([`measure::padded_height`]). Derived from Max rows; reading a row back ignores it. |
 //! | Prog to U32 | The nine table heights of the workload's execution trace, abbreviated as [`TABLES`] lists them. |
 //!
 //! # Clock speed
@@ -57,19 +58,17 @@ pub const TABLES: [(TableId, &str); 9] = [
 ];
 
 /// The columns before the nine table heights.
-const LEADING_COLUMNS: [&str; 12] = [
+const LEADING_COLUMNS: [&str; 10] = [
     "#",
     "Date",
-    "triton-vm",
-    "tasm-lib",
-    "twenty-first",
-    "harness",
+    "Commits (triton-vm / tasm-lib / twenty-first / harness)",
     "Time, caching (s, clock Hz)",
     "Memory, caching (GB)",
     "Time, frugal (s, clock Hz)",
     "Memory, frugal (GB)",
     "Proof size (bytes)",
     "Max rows",
+    "log2(padded height)",
 ];
 
 const NUM_COLUMNS: usize = LEADING_COLUMNS.len() + TABLES.len();
@@ -121,7 +120,7 @@ pub fn column_header() -> String {
         .chain(TABLES.iter().map(|(_, abbreviation)| *abbreviation))
         .collect();
     let alignments: Vec<&str> = (0..NUM_COLUMNS)
-        .map(|i| if (1..6).contains(&i) { ":---" } else { "---:" })
+        .map(|i| if (1..3).contains(&i) { ":---" } else { "---:" })
         .collect();
     format!(
         "| {} |\n| {} |\n",
@@ -143,16 +142,21 @@ pub fn format_row(number: usize, measurement: &Measurement) -> String {
     let mut cells = vec![
         number.to_string(),
         date.clone(),
-        commits.triton_vm.clone(),
-        commits.tasm_lib.clone(),
-        commits.twenty_first.clone(),
-        commits.harness.clone(),
+        [
+            &commits.triton_vm,
+            &commits.tasm_lib,
+            &commits.twenty_first,
+            &commits.harness,
+        ]
+        .map(String::as_str)
+        .join(" / "),
         time_cell(metrics.time_caching, table_heights),
         format!("{:.2}", metrics.memory_caching),
         time_cell(metrics.time_frugal, table_heights),
         format!("{:.2}", metrics.memory_frugal),
         metrics.proof_size.to_string(),
         metrics.max_row_count.to_string(),
+        measure::padded_height(table_heights).ilog2().to_string(),
     ];
     cells.extend(table_heights.iter().map(ToString::to_string));
     format!("| {} |\n", cells.join(" | "))
@@ -196,21 +200,26 @@ fn parse_row(line: &str) -> Result<(usize, Measurement), String> {
     {
         *height = parse(cell)?;
     }
+    let commits: Vec<&str> = cells[2].split(" / ").collect();
+    let [triton_vm, tasm_lib, twenty_first, harness] = commits[..] else {
+        return Err(format!("expected four commits: {}", cells[2]));
+    };
+    // Column 9, log2(padded height), is derived from column 8, Max rows.
     let measurement = Measurement {
         date: cells[1].to_string(),
         commits: Commits {
-            triton_vm: cells[2].to_string(),
-            tasm_lib: cells[3].to_string(),
-            twenty_first: cells[4].to_string(),
-            harness: cells[5].to_string(),
+            triton_vm: triton_vm.to_string(),
+            tasm_lib: tasm_lib.to_string(),
+            twenty_first: twenty_first.to_string(),
+            harness: harness.to_string(),
         },
         metrics: Metrics {
-            time_caching: parse(seconds_of(cells[6]))?,
-            memory_caching: parse(cells[7])?,
-            time_frugal: parse(seconds_of(cells[8]))?,
-            memory_frugal: parse(cells[9])?,
-            proof_size: parse(cells[10])?,
-            max_row_count: parse(cells[11])?,
+            time_caching: parse(seconds_of(cells[3]))?,
+            memory_caching: parse(cells[4])?,
+            time_frugal: parse(seconds_of(cells[5]))?,
+            memory_frugal: parse(cells[6])?,
+            proof_size: parse(cells[7])?,
+            max_row_count: parse(cells[8])?,
         },
         table_heights,
     };
