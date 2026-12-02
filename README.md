@@ -10,6 +10,7 @@ A driver forks the repositories involved, lets the agent produce changes, and pr
 - `rejected/`: one report per rejected idea, explaining why, so that it is not tried again without new information.
 - [audit-air-soundness.md](audit-air-soundness.md): the AIR audit that the rules require for changes to the AIR.
 - [harness/](harness/README.md): the measurement harness.
+- [transaction/](transaction/src/main.rs): an optional benchmark, the time and peak memory of proving a four-in, four-out `ProofCollection` transaction of [neptune-core](https://github.com/Neptune-Crypto/neptune-core), which it needs cloned beside the other repositories. It is informational only: no rule reads it, and it does not decide whether a change improves performance, which section [Performance](AUTORESEARCH.md#2-performance) alone decides.
 - `measurements/`: one table of measurements per machine, which the harness appends to.
 - `profiles/`: the profiles that the harness writes with each measurement. Git ignores this directory.
 

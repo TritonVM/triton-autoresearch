@@ -1,0 +1,29 @@
+[package]
+name = "transaction"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+# Standalone workspace, apart from the harness: neptune-core follows the
+# releases of triton-vm and tasm-lib, so a change to either can break this
+# crate's build, and that must not break the harness's.
+[workspace]
+
+[dependencies]
+neptune-consensus = { path = "../../neptune-core/neptune-consensus", features = ["arbitrary-impls"] }
+neptune-primitives = { path = "../../neptune-core/neptune-primitives" }
+proptest = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Every crate builds against the side-by-side clones, never against crates.io.
+[patch.crates-io]
+tasm-lib = { path = "../../tasm-lib/tasm-lib" }
+triton-vm = { path = "../../triton-vm/triton-vm" }
+twenty-first = { path = "../../twenty-first/twenty-first" }
+
+# Same release profile as the harness.
+[profile.release]
+lto = "thin"
+build-override.opt-level = 3
