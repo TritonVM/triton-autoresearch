@@ -713,6 +713,7 @@ information. The agent updates the status whenever it changes.
 | I12 | Fewer rows per Tip5 permutation in the Hash table | agent | | proposed | Tip5 is immutable; its arithmetization is not |
 | I13 | New instructions for the inner loops of the recursive verifier, such as FRI folding or the DEEP update | agent | | proposed | Allowance A1 permits deleting the instructions they make obsolete |
 | I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | | proposed | Targets the RAM and Processor tables of the recursive verifier. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
+| I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
 
 ## 5. Documentation
 
