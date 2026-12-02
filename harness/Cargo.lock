@@ -1083,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "triton-air"
-version = "9.0.1"
+version = "9.1.0"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-builder"
-version = "9.0.1"
+version = "9.1.0"
 dependencies = [
  "itertools",
  "prettyplease",
@@ -1111,7 +1111,7 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-circuit"
-version = "9.0.1"
+version = "9.1.0"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -1124,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "triton-isa"
-version = "9.0.1"
+version = "9.1.0"
 dependencies = [
  "arbitrary",
  "get-size2",
@@ -1141,7 +1141,7 @@ dependencies = [
 
 [[package]]
 name = "triton-vm"
-version = "9.0.1"
+version = "9.1.0"
 dependencies = [
  "arbitrary",
  "colored",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "twenty-first"
-version = "3.1.1"
+version = "3.2.0"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",

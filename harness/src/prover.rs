@@ -201,14 +201,18 @@ pub fn prove_job_from_stdin(profile: Option<&Path>) {
 /// The peak resident set size of this process in bytes: `ru_maxrss` of
 /// `getrusage`, which Linux reports in kibibytes.
 ///
-/// Panics if `ru_maxrss` differs by more than 0.1 % from `VmHWM` of
-/// `/proc/self/status`, the peak of this process's own address space. A
-/// larger difference means that `ru_maxrss` includes the parent's peak; see the
-/// [module documentation](self). A smaller difference is expected: the kernel
-/// counts resident pages in per-CPU counters, `getrusage` reads their
-/// approximate total, and `/proc/self/status` their exact sum. On the first
-/// machine measured, the difference was 3 MB at a peak of 57 GB. The
-/// tolerance of 0.1 % is a tenth of the noise margin for memory.
+/// Panics if `ru_maxrss` differs from `VmHWM` of `/proc/self/status`, the
+/// peak of this process's own address space, by more than the larger of two
+/// tolerances. A larger difference means that `ru_maxrss` includes the
+/// parent's peak; see the [module documentation](self). A smaller difference
+/// is expected: the kernel counts resident pages in per-CPU counters,
+/// `getrusage` reads their approximate total, and `/proc/self/status` their
+/// exact sum. Each CPU's counter holds back fewer than `max(32, 2·c)` pages,
+/// where `c` is the number of online CPUs, so the approximation is off by
+/// fewer than `c·max(32, 2·c)` pages: 4.5 MiB with 24 CPUs and pages of
+/// 4 KiB. The first tolerance is this bound. The second is 0.1 % of the peak,
+/// a tenth of the noise margin for memory. On the first machine measured, the
+/// difference was 3 MB at a peak of 57 GB, and 3 MB at a peak of 345 MB.
 fn peak_rss_bytes() -> u64 {
     // SAFETY: `getrusage` writes a `rusage` struct, for which all-zero bytes
     // are a valid value, and reads nothing.
@@ -223,11 +227,23 @@ fn peak_rss_bytes() -> u64 {
         .find_map(|line| line.strip_prefix("VmHWM:"))
         .and_then(|value| value.trim().trim_end_matches(" kB").parse().ok())
         .expect("VmHWM in /proc/self/status");
+    // SAFETY: `sysconf` reads nothing and writes nothing.
+    let (num_cpus, page_bytes) = unsafe {
+        (
+            libc::sysconf(libc::_SC_NPROCESSORS_ONLN),
+            libc::sysconf(libc::_SC_PAGESIZE),
+        )
+    };
+    let num_cpus = u64::try_from(num_cpus).expect("number of online CPUs");
+    let page_kibibytes = u64::try_from(page_bytes).expect("page size") / 1024;
+    let counter_kibibytes = num_cpus * 32.max(2 * num_cpus) * page_kibibytes;
+    let tolerance_kibibytes = counter_kibibytes.max(hwm_kibibytes / 1000);
+
     let difference = max_rss_kibibytes.abs_diff(hwm_kibibytes);
     assert!(
-        1000 * difference <= hwm_kibibytes,
+        difference <= tolerance_kibibytes,
         "ru_maxrss ({max_rss_kibibytes} KiB) differs from VmHWM ({hwm_kibibytes} KiB) \
-         by more than 0.1 %"
+         by more than {tolerance_kibibytes} KiB"
     );
 
     1024 * max_rss_kibibytes
