@@ -72,13 +72,17 @@ proven and $\lambda = 136.31$ in the conjectured regime.
 
 ## The Change
 
-1. **STIR is the low-degree test for large traces.** `Stark::ldt` chooses
-   STIR for every padded height of at least $2^{17}$ in the conjectured
-   regime and at least $2^{16}$ in the proven regime, and FRI below. These
-   are the padded heights from which STIR's proofs were smaller than FRI's
-   in the benchmark `proof_size` of commit `553da899`. A caller can fix the
-   choice with `Stark::with_ldt_choice`. The section *The Implemented
-   Protocol* of the chapter STIR Soundness states the protocol in full.
+1. **STIR is the low-degree test.** `Stark::ldt` chooses STIR at every
+   padded height, unless a caller selects FRI with
+   `Stark::with_ldt_choice`. Commit `553da899` chose FRI below $2^{17}$ in
+   the conjectured regime and below $2^{16}$ in the proven regime. With the
+   parameters of this change, STIR's proofs are smaller than FRI's at every
+   padded height from $2^8$ to $2^{20}$, in both regimes. The test
+   `print_various_ldt_parameters` gives the size of the low-degree test's
+   part of the proof, the only part that differs. In the conjectured regime,
+   it is 23 KiB instead of 76 KiB at $2^8$, and 135 KiB instead of 524 KiB
+   at $2^{20}$. The section *The Implemented Protocol* of the chapter STIR
+   Soundness states the protocol in full.
 2. **The folding factor is $\mathsf{k} = 8$.** It is the new field
    `Stark::log2_stir_folding_factor`, with default 3. The proof does not
    encode $\mathsf{k}$.
@@ -274,13 +278,8 @@ the tasm verifier accepts exactly the proofs that the Rust verifier
 accepts.
 
 Since the FRI snippets are removed, `StarkVerify` cannot verify a proof whose
-low-degree test is FRI. With the default parameters, those are the proofs of
-padded height below $2^{17}$. Whether `StarkVerify` must verify them is
-open. If it must, either the FRI snippets stay, or `Stark::ldt` chooses STIR
-at every padded height. The thresholds $2^{17}$ and $2^{16}$ are also open:
-they come from commit `553da899`, which made more first-round queries than
-the change does, so they may no longer be where STIR's proofs become
-smaller.
+low-degree test is FRI. With the default parameters, there are no such
+proofs. `StirVerify` accepts every `Stark` that does not select FRI.
 
 ### twenty-first
 
