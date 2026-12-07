@@ -1,0 +1,388 @@
+# STIR as the Low-Degree Test
+
+## Source
+
+- Implementation: `triton-vm` commit `553da899`, "feat!: Add STIR as an
+  alternative low-degree test", by Jan Ferdinand Sauer. It was never merged.
+  Rebased onto `master`, it is commit `0eea5a08` of the branch
+  `autoresearch/stir`.
+- Paper: file `ideas/stir.pdf`. G. Arnon, A. Chiesa, G. Fenzi, E. Yogev,
+  [STIR: Reed–Solomon Proximity Testing with Fewer Queries](https://eprint.iacr.org/2024/390),
+  IACR ePrint 2024/390, version of 27 January 2025, called *the STIR paper*
+  below. This specification relies on the following parts of it:
+  - Construction 5.2, the protocol, and Remark 5.3, on the domains;
+  - Lemma 5.4 and Claim 5.5, its round-by-round soundness;
+  - Definitions 4.2, 4.7 and 4.8, the operators Quotient, PolyFold and Fold;
+  - Lemma 4.5, the number of out-of-domain points;
+  - Theorem 4.1, the proven bound for curves.
+
+Row I2 of the table *Ideas* of `AUTORESEARCH.md` states that the change
+brings the existing implementation into a mergeable state and does not
+reimplement STIR. This specification therefore describes the protocol as
+implemented. It records every change made to `553da899` and the reason for
+each.
+
+## Notation
+
+This specification uses the notation of the chapters
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md)
+and STIR Soundness (`triton-vm:specification/src/stir-soundness.md`, added by
+this change), which define every symbol below.
+
+| Symbol | Meaning |
+| :--- | :--- |
+| $\mathbb{F} \subset \mathbb{E}$ | The base field, with $p = 2^{64} - 2^{32} + 1$ elements, and its extension of degree 3; $\xi$ generates $\mathbb{E}$ over $\mathbb{F}$. Polynomials are written in the indeterminate $X$ |
+| $N$ | The padded height of the trace, which the chapter Soundness calls the trace length |
+| $D$ | The domain of the committed words. For $N \geqslant 2^9$, $\vert D \vert = 8N$: the trace with its randomizers has $2N$ rows, and $\rho \vert D \vert = 2N$ |
+| $\rho$ | The rate, $1/4$ |
+| $y$ | The batched DEEP word on $D$, the input of the low-degree test |
+| $\mathsf{k}$ | The folding factor of STIR |
+| $M$ | The number of full rounds of STIR, numbered $1$ to $M$; a final round follows them |
+| $L_i$ | The domain of full round $i$, with $\vert L_i \vert = \vert D \vert / 2^i$, and $L_0 = D$ |
+| $L^\mathsf{k}$ | The set $\{x^\mathsf{k} : x \in L\}$, of $\vert L \vert / \mathsf{k}$ points for the domains of this specification |
+| $v_i$, $\rho_i$ | The word that the prover commits to in full round $i$, on $L_i$, and the rate of its code; $v_0$ is the first word, which should equal $y$ |
+| $t_{i-1}$ | The number of queries of full round $i$, made to the word of round $i - 1$ |
+| $t_M$ | The number of queries of the final round |
+| $\mathsf{s}_i$, $n_i$ | The number of out-of-domain points, and the size of the quotient set, of full round $i$; the next paragraph defines the quotient set |
+| $H_q$ | The $q$-ary entropy function, for $q = \vert \mathbb{E} \vert$ |
+| $\lambda$ | The security level, $-\log_2 \varepsilon_\mathsf{IOP}$ at $N = 2^{28}$, one value per regime |
+
+In full round $i$, the verifier samples $t_{i-1}$ points of
+$L_{i-1}^\mathsf{k}$ and $\mathsf{s}_i$ out-of-domain points of $\mathbb{E}$.
+The *quotient set* of the round consists of these points, without
+repetitions, and of padding points, the first of $1 + \xi, 2 + \xi, \ldots$
+that are not yet in it, so that it has exactly $n_i$ points. The number $n_i$
+is the smallest integer with $n_i \geqslant t_{i-1} + \mathsf{s}_i$ for which
+$\mathsf{k}$ divides the number of coefficients of the next word. The domain
+of the next word, $L_i$, is half as long as $L_{i-1}$, while the number of
+coefficients drops by the factor $\mathsf{k}$. So the rate drops by the factor
+$\mathsf{k} / 2$ in every round. This is how STIR differs from FRI, where the
+rate stays the same.
+
+The queries of full round 1, $t_0$ of them, are the *first-round queries*.
+They are made to $v_0$. The verifier of the STARK opens one row of the main,
+auxiliary and quotient tables for each of them, as it does for each FRI
+query.
+
+`AUTORESEARCH.md`, section *Soundness*, defines $\lambda$ and the
+*predecessor*. In this specification, the predecessor is `triton-vm`
+`2eb529e6`, `tasm-lib` `8d0c3d7c` and `twenty-first` `9b0530d1`. Its
+low-degree test is FRI with $t = 80$ queries. It has $\lambda = 80$ in the
+proven and $\lambda = 136.31$ in the conjectured regime.
+
+## The Change
+
+1. **STIR is the low-degree test for large traces.** `Stark::ldt` chooses
+   STIR for every padded height of at least $2^{17}$ in the conjectured
+   regime and at least $2^{16}$ in the proven regime, and FRI below. These
+   are the padded heights from which STIR's proofs were smaller than FRI's
+   in the benchmark `proof_size` of commit `553da899`. A caller can fix the
+   choice with `Stark::with_ldt_choice`. The section *The Implemented
+   Protocol* of the chapter STIR Soundness states the protocol in full.
+2. **The folding factor is $\mathsf{k} = 8$.** It is the new field
+   `Stark::log2_stir_folding_factor`, with default 3. The proof does not
+   encode $\mathsf{k}$.
+3. **The conjectured regime is the default.** `ProximityRegime::default()`
+   becomes `Conjectured`. `Proven` stays available through
+   `Stark::with_soundness`. The low-degree test derives the number of its
+   first-round queries from the regime, as section
+   [Parameters](#parameters) describes, for FRI and STIR alike. It is 84 in
+   the conjectured and 173 in the proven regime. The predecessor's FRI makes
+   80 queries in both regimes.
+4. **Every round makes at least 13 queries.** Section
+   [Parameters](#parameters) explains why.
+5. **The recursive verifier verifies STIR.** tasm-lib's `StarkVerify` runs
+   the low-degree test with the new snippet `StirVerify`, and the FRI
+   snippets are removed. Section [tasm-lib](#tasm-lib) describes it.
+
+## Parameters
+
+**The numbers of queries.** `StirParameters::try_into_stir` computes, for
+$0 \leqslant i \leqslant M$,
+
+$$ t_i = \max\left(13, \left\lceil \frac{\mathsf{sec}}{-\log_2\left(1 - \delta(\rho_i)\right)} \right\rceil\right) , $$
+
+where $\mathsf{sec} = 160$ is the field `Stark::security_level`. In the
+conjectured regime, $\delta(\rho) = 1 - \tfrac{21}{20} H_q(\rho)$. In the
+proven regime, $\delta(\rho) = 1 - \tfrac{21}{20} \sqrt{\rho}$. The function
+$H_q(\rho) = \rho \log_q(q - 1) - \rho \log_q \rho - (1 - \rho) \log_q (1 - \rho)$
+is the $q$-ary entropy function. Over an alphabet of $q$ letters,
+$q^{H_q(x) n}$ approximates the number of words within relative distance $x$
+of a fixed word of length $n$. Section *Conjectured Regime* of the chapter
+Soundness introduces it, as $\mathcal{H}_p$ over $\mathbb{F}$, with a
+reference.
+
+The formula chooses $t_i$ so that $(1 - \delta(\rho_i))^{t_i} \leqslant
+2^{-\mathsf{sec}}$: each round's query error alone is at most
+$2^{-\mathsf{sec}}$ at the radius $\delta(\rho_i)$. It uses the rates
+$\rho_i$ that the codes would have if every $n_i$ were 0, which are at least
+the actual rates. A larger rate gives a smaller $\delta$, and so a larger
+$t_i$. The number $\mathsf{sec}$ is not $\lambda$. The chapter computes
+$\lambda$ from all error terms, each at the radius that minimizes the total,
+and both its values are below 160.
+
+The minimum of 13 queries corrects the formula. In the conjectured regime,
+the formula counts $-\log_2 \tfrac{21}{20} H_q(\rho_i)$ bits for each query
+of round $i$. The chapter STIR Soundness uses a smaller radius, because its
+bound on the number of codewords near a word grows exponentially as the
+radius approaches $1 - \rho_i$. So each query contributes fewer bits in the
+chapter than in the formula. This holds in every round, but it matters
+where it determines $\lambda$. The search in the next paragraph shows that,
+at $N = 2^{28}$, these are the last two rounds, which make the fewest
+queries. Without the minimum, the conjectured $\lambda$ is 127.61. With it,
+it is 137.92.
+
+The value 13 was found as follows. The test
+`soundness_chapter_agrees_with_code` was modified to vary the numbers of
+queries at $N = 2^{28}$, where STIR has 7 full rounds and the final round.
+It tried every way of adding at most 3 queries to these 8 rounds. Only one
+brings the conjectured $\lambda$ to at least 136.31: one more query in full
+round 7, from 12 to 13, and two more in the final round, from 11 to 13. The
+minimum of 13 adds exactly these. No way of adding 2 queries reaches 136.31;
+the best reaches 133.37. Raising $\mathsf{sec}$ instead also reaches 136.31,
+at $\mathsf{sec} = 190$. That adds 16 first-round queries alone, and each of
+them opens a row of three tables.
+
+The minimum is a fitted constant. A better derivation takes a security level
+and a regime, and finds the parameters at which the chapter's $\lambda$
+equals that security level. It is a separate change.
+
+**The out-of-domain points.** The code derives $\mathsf{s}_i$ from
+the STIR paper, Lemma 4.5, with the number of codewords near a word given by
+`ReedSolomonCode::log2_list_size`. For the default parameters,
+$\mathsf{s}_i = 2$ in every round. In the conjectured regime, that function
+returns a number that does not depend on the radius, unlike the chapter's
+bound. The chapter computes the error of the out-of-domain points with its
+own bound and $\mathsf{s}_i = 2$. At $N = 2^{28}$, the largest of these
+errors is $2^{-160.7}$ in both regimes, so $\mathsf{s}_i = 2$ suffices.
+
+**The number of full rounds.** The rounds continue while folding leaves the
+word with more than $\mathsf{k} + 1$ coefficients. The final round then
+folds once more.
+
+**The default instances.** In the conjectured regime, the default, at the
+padded height $2^{20}$ of the workload of `AUTORESEARCH.md`, and at the two
+padded heights for which the chapter reports $\lambda$:
+
+| $N$ | $\vert D \vert$ | $M$ | $t_0, \ldots, t_M$ | $n_1, \ldots, n_M$ | $\mathsf{s}_i$ |
+| ---: | ---: | ---: | :--- | :--- | ---: |
+| $2^{20}$ | $2^{23}$ | 4 | 84, 42, 28, 21, 17 | 88, 45, 33, 27 | 2 |
+| $2^{21}$ | $2^{24}$ | 4 | 84, 42, 28, 21, 17 | 88, 45, 33, 27 | 2 |
+| $2^{28}$ | $2^{31}$ | 7 | 84, 42, 28, 21, 17, 14, 13, 13 | 88, 45, 33, 27, 20, 21, 21 | 2 |
+
+**Soundness.** The chapter STIR Soundness computes, for the default
+parameters at $N = 2^{28}$:
+
+| | proven $\lambda$ | conjectured $\lambda$ |
+| :--- | ---: | ---: |
+| Predecessor, FRI with $t = 80$ | 80.00 | 136.31 |
+| This change, STIR with $\mathsf{k} = 8$ | 81.54 | 137.92 |
+
+Both values are at least the predecessor's, as rule 1 of `AUTORESEARCH.md`
+requires. The values of this change rely on the assumption on curves of
+section [Soundness](#soundness). With the proven bound for curves of the
+STIR paper, Theorem 4.1, instead, the proven $\lambda$ is 81.19; in the
+conjectured regime, the chapter uses no other bound, and $\lambda$ stays
+137.92. The test `soundness_chapter_agrees_with_code` checks all six values
+of this paragraph and the table.
+
+## Implementation
+
+### triton-vm
+
+The rebased commit `0eea5a08` adds `Stir` beside `Fri`, behind the trait
+`LowDegreeTest`, and `Stark::ldt`, which chooses between them. The commits
+after it change the following.
+
+- **Performance of the prover.** It builds the Merkle trees, and
+  interpolates and evaluates, in parallel. It divides out the zerofier with
+  the parallel clean division of `twenty-first` `9b0530d1`. The predecessor
+  depends on that commit too.
+- **Queries with replacement.** The in-domain queries are sampled
+  independently and uniformly, with replacement. Commit `553da899` instead
+  made more queries than $t_i$, so that at least $t_i$ of them stayed
+  distinct after reduction to the folded domain. In the conjectured regime,
+  it made 95 to 160 first-round queries instead of 84. The STIR paper does
+  not need distinct queries: Construction 5.2 samples them independently,
+  and Lemma 5.4 bounds the error of round $i$'s queries by
+  $(1 - \delta_{i-1})^{t_{i-1}}$ without using distinctness.
+- **Padded quotient sets.** In every full round, the prover pads the
+  quotient set to the fixed size $n_i$ with the padding points, which lie
+  outside $\mathbb{F}$. It sends the values of $v_i$ at
+  these points. The STIR paper corrects the degree of the quotient, because
+  the quotient set has a varying size. With a fixed size, the degree of the
+  quotient is known, and the degree correction and its challenge are
+  dropped. The chapter STIR Soundness analyzes the padded protocol. A fixed
+  size also lets the recursive verifier use loops of fixed length.
+- **Data for a recursive verifier.** The postscript of `Stir::verify`
+  contains the quotient set and its values in every full round, and the
+  polynomial of the final round.
+- **Parameters.** The folding factor is a field of `Stark`, the default
+  regime is `Conjectured`, and every round makes at least 13 queries.
+- **Specification.** The chapter STIR Soundness is new. The chapters
+  Soundness and FRI Soundness are regenerated for the new default
+  parameters.
+
+### tasm-lib
+
+`StarkVerify` calls `DeriveStirFromStark`, which writes the STIR parameters
+for the proof's padded height to memory. It then calls `StirVerify<K>`,
+whose constant parameter $K$ is the folding factor $\mathsf{k}$. The function
+`stir_verify_for` picks the snippet for $\mathsf{k} \in \{4, 8, 16, 32\}$.
+The FRI snippets are removed.
+
+The prover supplies most of what the verifier would compute, through the
+secret input, and the verifier checks it.
+
+- **Quotient polynomials.** Let $u_1, \ldots, u_{n_i}$ be the points of the
+  quotient set of full round $i$. Let $a_1, \ldots, a_{n_i} \in \mathbb{E}$
+  be the values of $v_i$ there: the values the prover claims at the
+  out-of-domain and padding points, and the folded values at the queried
+  points. The prover supplies the polynomial $Z = \prod_j (X - u_j)$, the
+  polynomial $A$ of degree less than $n_i$ with $A(u_j) = a_j$, and
+  $H = \sum_j (A - a_j)/(X - u_j)$. The quotient of round $i$, the word
+  $(v_i - A)/Z$ on $L_i$, needs $A$ and $Z$. In effect, the verifier
+  checks the supplied polynomials at one point $\gamma \in \mathbb{E}$:
+  that $Z(\gamma)
+  = \prod_j (\gamma - u_j)$ and $H(\gamma) = \sum_j (A(\gamma) - a_j) /
+  (\gamma - u_j)$. The second identity of rational functions holds only if
+  $A(u_j) = a_j$ for every $j$. If a supplied polynomial is wrong, the
+  identities fail at all but few $\gamma$, by the Schwartz–Zippel lemma.
+  `tasm-lib:tasm-lib/src/verifier/agreement.md` gives the exact form of
+  the checks. It computes
+  $\gamma$ as a hash of the supplied polynomials, with the stateless `hash`
+  instruction, so the Fiat-Shamir sponge is untouched. In the random-oracle
+  model, $\gamma$ is then uniform and independent of the supplied
+  polynomials.
+- **Folded indices.** Several queries of a round can fold to the same index
+  of $L_{i-1}^\mathsf{k}$. The prover supplies the distinct folded indices,
+  in order of first occurrence. The caller writes a table to memory, the
+  *proof hints*, that maps each folded index to its position in this list.
+  For every query, the verifier checks that its folded index is in the list
+  at the position the table gives. It also checks that the positions first
+  occur in order and cover the list. So the list is exactly the distinct
+  folded indices, in order of first occurrence.
+- **Folding.** No check before the computation of $\gamma$ uses the folded
+  values of the revealed leaves. So the verifier folds them in one pass
+  after computing $\gamma$, with the running sums on the stack. It evaluates
+  $A$, $Z$ and $H$ at $\gamma$ by Horner's rule.
+
+The proof hints are an argument of `StarkVerify` of their own:
+`_ *claim *proof *proof_hints`. The tests cover $\mathsf{k} = 4, 8, 16, 32$
+in both regimes. `tasm-lib:tasm-lib/src/verifier/agreement.md` records why
+the tasm verifier accepts exactly the proofs that the Rust verifier
+accepts.
+
+Since the FRI snippets are removed, `StarkVerify` cannot verify a proof whose
+low-degree test is FRI. With the default parameters, those are the proofs of
+padded height below $2^{17}$. Whether `StarkVerify` must verify them is
+open. If it must, either the FRI snippets stay, or `Stark::ldt` chooses STIR
+at every padded height. The thresholds $2^{17}$ and $2^{16}$ are also open:
+they come from commit `553da899`, which made more first-round queries than
+the change does, so they may no longer be where STIR's proofs become
+smaller.
+
+### twenty-first
+
+No change.
+
+## Soundness
+
+The chapter STIR Soundness bounds the knowledge error of Triton VM's IOP with
+STIR. It applies the STIR paper, Lemma 5.4, after rounds 1 to 4 of the
+chapter Soundness. It treats each point at which the implementation differs
+from Construction 5.2. Section
+[Where the Source Did Not Match Triton VM](#where-the-source-did-not-match-triton-vm)
+lists them. Section [Parameters](#parameters) gives $\lambda$.
+
+The cited proven bounds on Reed-Solomon codes cover lines: for words $f$ and
+$g$, they bound the number of challenges $z$ for which $f + z g$ is close to
+the code while $f$ and $g$ are not. Such a $z$ is an *exceptional challenge*.
+STIR combines $\mathsf{k}$ words $f_0, \ldots, f_{\mathsf{k}-1}$ with the
+powers of one challenge, as $\sum_j z^j f_j$. This is a curve of degree
+$\mathsf{k} - 1$. The chapter assumes, in both regimes, that such a curve has
+at most $\mathsf{k} - 1$ times as many exceptional challenges as a line. For
+the first fold, it assumes a stronger form, in which the close codewords
+agree with the words on a common set. The chapter states both. The STIR
+paper's Theorem 4.1 proves a weaker bound for curves, which section
+[Parameters](#parameters) also uses.
+
+The change does not touch the AIR. The hypotheses (AIR1) and (AIR2) of
+`AUTORESEARCH.md`, section *Proving Soundness*, and the AIR audit therefore
+do not apply to it.
+
+## Completeness
+
+The chapter Completeness bounds the probability that the honest prover's
+proof is rejected. It lists every place where the prover or the verifier of
+FRI divides by a value that depends on a challenge. It does not cover STIR.
+For STIR, the places to examine are two. The operator Quotient subtracts
+the points of the quotient set, among them the out-of-domain points, from
+points of $L_i$. The operator Fold subtracts points of $L_{i-1}$ from the
+folding challenge. Extending the chapter is open.
+
+## Zero-Knowledge
+
+The chapter Zero-Knowledge chooses the number of trace randomizers so that
+the rows that the verifier sees look uniformly random. The code computes it
+in `Stark::num_trace_randomizers` as the number of first-round queries plus
+25, for FRI and STIR alike.
+
+With STIR, each first-round query also reveals more of $v_0$. A leaf of
+$v_0$ holds the $\mathsf{k}$ values at the points $w$ of $D$ with the same
+$w^\mathsf{k}$, and the verifier reads all of them. For the honest prover,
+$v_0 = y$, and each value of $y$ depends on one row of each table. So $t_0$
+queries reveal $y$ at up to $\mathsf{k} t_0$ points of $D$, while the
+verifier opens table rows at only $t_0$ of them. The chapter is written for
+FRI. Whether the number of trace
+randomizers suffices for $\mathsf{k} t_0$ points is open.
+
+## Where the Source Did Not Match Triton VM
+
+The chapter STIR Soundness treats each of the following.
+
+- **Curves instead of lines.** See section [Soundness](#soundness).
+- **Out-of-domain points from the whole field.** The STIR paper samples
+  out-of-domain points outside the domain. The implementation samples them
+  from all of $\mathbb{E}$. The chapter adds the probability that one lies
+  in the domain.
+- **No fill oracle.** Construction 5.2 gives the verifier an oracle for the
+  values of the quotient at the points of the quotient set that lie in the
+  domain. The implementation has none. The chapter shows that the domains
+  $L_i$ satisfy the condition of the STIR paper, Remark 5.3, under which the
+  oracle is not needed.
+- **Padded quotient sets instead of degree correction.** See section
+  [triton-vm](#triton-vm).
+- **The first word.** The prover commits to $v_0$ separately from $y$. For
+  each first-round query, the verifier of the STARK compares $v_0$ with $y$
+  at one of the $\mathsf{k}$ points of the leaf
+  (`CombinationCodewordMismatch`). Because the first fold involves this
+  separately committed word, the chapter makes the stronger assumption of
+  section [Soundness](#soundness) for it. Its section *The Assumption on
+  Curves* states the assumption and the reason.
+
+## Expected Effect on the Metrics
+
+Compared with the predecessor. The metrics, their symbols and the workload,
+two-to-one recursive verification of padded height $2^{20}$, are those of
+section *Metrics* of `AUTORESEARCH.md`. The workload runs `StarkVerify`, so
+the table heights depend on the tasm verifier of the low-degree test. The
+numbers below come from a measurement of an instance with $t_0 = 80$, which
+the change no longer produces. The measurement of section *Measurement
+Procedure* of `AUTORESEARCH.md` replaces them.
+
+- **The proof size decreases** by about 34 %, from 1,115,720 to 734,536
+  bytes. After the first round, STIR makes 42, 28, 21 and 17 queries in 4
+  rounds, where FRI makes 80 queries in each of its 14 folding rounds. With
+  $t_0 = 84$, the first round opens 4 more rows.
+- **The maximal row count** is the height of the RAM table, for STIR and
+  for FRI. It was 613,770 with STIR and 618,978 with FRI. With $t_0 = 84$,
+  the 4 more first-round queries add rows, and the maximal row count may
+  exceed the predecessor's.
+- **The prover times** are expected to be neutral, with no estimate of the
+  size of the change. STIR's prover interpolates and evaluates a polynomial
+  in every round, which FRI's does not. In return, it has fewer rounds and
+  fewer Merkle trees.
+- **The peak memory** is expected to be neutral. The largest word of STIR
+  is $v_0$ on $D$, the same length as FRI's first codeword, and every later
+  word is shorter.
