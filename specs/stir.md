@@ -312,29 +312,27 @@ do not apply to it.
 
 ## Completeness
 
-The chapter Completeness bounds the probability that the honest prover's
-proof is rejected. It lists every place where the prover or the verifier of
-FRI divides by a value that depends on a challenge. It does not cover STIR.
-For STIR, the places to examine are two. The operator Quotient subtracts
-the points of the quotient set, among them the out-of-domain points, from
-points of $L_i$. The operator Fold subtracts points of $L_{i-1}$ from the
-folding challenge. Extending the chapter is open.
+The chapter Completeness covers STIR (`triton-vm` commit `8b42ad59`). The
+verifier of STIR divides by the zerofier of a round's quotient set at points
+of $L_i$. This is zero only if an out-of-domain point of the round lies in
+$L_i$: the query points lie in $L_{i-1}^\mathsf{k}$, which is disjoint from
+$L_i$, and the padding points lie outside $\mathbb{F}$. The prover divides
+only as polynomials, exactly. The term
+$\varepsilon_\mathsf{STIR} = \sum_i \mathsf{s}_i \vert L_i \vert /
+\vert \mathbb{E} \vert < 2 \vert D \vert / \vert \mathbb{E} \vert$
+replaces FRI's term for the last round. At $N = 2^{28}$, $\log_2
+\varepsilon_\mathsf{C} = -155.4$, against $-155.5$ for the predecessor.
 
 ## Zero-Knowledge
 
-The chapter Zero-Knowledge chooses the number of trace randomizers so that
-the rows that the verifier sees look uniformly random. The code computes it
-in `Stark::num_trace_randomizers` as the number of first-round queries plus
-25, for FRI and STIR alike.
-
-With STIR, each first-round query also reveals more of $v_0$. A leaf of
-$v_0$ holds the $\mathsf{k}$ values at the points $w$ of $D$ with the same
-$w^\mathsf{k}$, and the verifier reads all of them. For the honest prover,
-$v_0 = y$, and each value of $y$ depends on one row of each table. So $t_0$
-queries reveal $y$ at up to $\mathsf{k} t_0$ points of $D$, while the
-verifier opens table rows at only $t_0$ of them. The chapter is written for
-FRI. Whether the number of trace
-randomizers suffices for $\mathsf{k} t_0$ points is open.
+The chapter Zero-Knowledge covers STIR (`triton-vm` commit `8b42ad59`). Its
+argument for the batch randomizer makes the polynomial behind the batched
+word uniform and independent of the trace. So every value that the
+low-degree test reveals of it is independent of the trace, including the
+$\mathsf{k}$ values of $v_0$ in each leaf that STIR reads, however many
+there are. The rows of the tables are opened at one point per first-round
+query, as with FRI. So the number of trace randomizers, $t_0$ plus 25, is
+unchanged.
 
 ## Where the Source Did Not Match Triton VM
 
