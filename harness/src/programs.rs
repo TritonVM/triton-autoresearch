@@ -30,6 +30,20 @@
 //!
 //! Both verifiers construct `StarkVerify` with the dynamic memory layout, as
 //! section *Metrics* requires.
+//!
+//! # The feature `proof-hints`
+//!
+//! A `StarkVerify` that verifies STIR takes a third argument,
+//! `_ *claim *proof *proof_hints`, and reads the proof hints, which
+//! `StarkVerify::proof_hints` computes from the claim and the proof, from
+//! memory at that address. With the feature `proof-hints`, the verifiers
+//! push [`PROOF_HINTS_ADDRESSES`]`[i]` before the `i`-th call of
+//! `StarkVerify`, and the nondeterminism writes the hints of the `i`-th pair
+//! there. Without the feature, the harness builds against a `StarkVerify`
+//! with two arguments. The feature changes how the verifier is called, not
+//! what is measured: the same commit of the harness measures both sides of a
+//! change to the interface of `StarkVerify`, the predecessor without the
+//! feature and the candidate with it.
 
 use tasm_lib::field;
 use tasm_lib::memory::FIRST_NON_DETERMINISTICALLY_INITIALIZED_MEMORY_ADDRESS;
@@ -39,6 +53,25 @@ use tasm_lib::prelude::TasmObject;
 use tasm_lib::triton_vm::example_programs::FIBONACCI_SEQUENCE;
 use tasm_lib::triton_vm::prelude::*;
 use tasm_lib::verifier::stark_verify::StarkVerify;
+
+/// The addresses of the proof hints of the first and the second proof that a
+/// verifier verifies, with the feature `proof-hints`. They lie in page 0, as
+/// `StarkVerify` requires, and the hints of one proof span fewer than 2^30
+/// words for every padded height the harness proves.
+#[cfg(feature = "proof-hints")]
+pub const PROOF_HINTS_ADDRESSES: [u64; 2] = [1 << 30, 1 << 31];
+
+/// The instructions that push the address of the proof hints of the `i`-th
+/// proof, with the feature `proof-hints`; none without it.
+fn push_proof_hints_address(i: usize) -> Vec<LabelledInstruction> {
+    #[cfg(feature = "proof-hints")]
+    return triton_asm!(push {PROOF_HINTS_ADDRESSES[i]});
+    #[cfg(not(feature = "proof-hints"))]
+    {
+        let _ = i;
+        vec![]
+    }
+}
 
 /// The padded height of the trace of the base program on the base input.
 pub const BASE_PADDED_HEIGHT: usize = 1 << 20;
@@ -193,7 +226,8 @@ impl TritonProgram for SingleVerifier {
 
             dup 0 {&claim}
             dup 1 {&proof}
-            // _ *witness *claim *proof
+            {&push_proof_hints_address(0)}
+            // _ *witness *claim *proof [*proof_hints]
 
             call {stark_verify}
             // _ *witness
@@ -247,14 +281,16 @@ impl TritonProgram for TwoToOneVerifier {
 
             dup 0 {&claim_1}
             dup 1 {&proof_1}
-            // _ *witness *claim_1 *proof_1
+            {&push_proof_hints_address(0)}
+            // _ *witness *claim_1 *proof_1 [*proof_hints_1]
 
             call {stark_verify}
             // _ *witness
 
             dup 0 {&claim_2}
             dup 1 {&proof_2}
-            // _ *witness *claim_2 *proof_2
+            {&push_proof_hints_address(1)}
+            // _ *witness *claim_2 *proof_2 [*proof_hints_2]
 
             call {stark_verify}
             // _ *witness
@@ -305,7 +341,9 @@ impl TwoToOneVerifierWitness {
 /// - Digests. For every proof, `StarkVerify` reads the Merkle authentication
 ///   paths of the revealed rows from the stream of nondeterministic digests,
 ///   not from memory. `StarkVerify::update_nondeterminism` appends them for
-///   one (claim, proof) pair.
+///   one (claim, proof) pair. With the feature `proof-hints`, the proof
+///   hints of the `i`-th pair are written to memory at
+///   [`PROOF_HINTS_ADDRESSES`]`[i]` too.
 ///
 /// `pairs` lists the claims and proofs inside `witness` again, in the order
 /// in which the program calls `StarkVerify` on them. The digest stream is
@@ -321,8 +359,14 @@ fn verifier_nondeterminism<T: BFieldCodec>(
         witness,
     );
     let stark_verify = StarkVerify::new_with_dynamic_layout(Stark::default());
-    for (claim, proof) in pairs {
+    for (i, (claim, proof)) in pairs.iter().enumerate() {
         stark_verify.update_nondeterminism(&mut nondeterminism, proof, claim);
+        #[cfg(feature = "proof-hints")]
+        stark_verify
+            .proof_hints(proof, claim)
+            .write_to_memory(&mut nondeterminism.ram, bfe!(PROOF_HINTS_ADDRESSES[i]));
+        #[cfg(not(feature = "proof-hints"))]
+        let _ = i;
     }
     nondeterminism
 }

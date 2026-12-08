@@ -465,7 +465,10 @@ comparable and states whose measurements decide.
    `-C target-cpu=native` is not used, so that the numbers reflect the build
    that users of the crate get.
 3. **Same harness.** Both sides are measured with the same commit of the
-   harness.
+   harness. If the change alters the interface of tasm-lib's `StarkVerify`,
+   that commit may build the two sides with different features, each
+   selecting how the verifier is called, as `harness/README.md` describes;
+   the report names the features of each side.
 4. **A/A check.** The time and memory metrics of the predecessor are measured
    twice, once before and once after the candidate. Let $x_1$ and $x_2$ be the
    two measurements of one metric, and $\tau$ its noise margin from section
