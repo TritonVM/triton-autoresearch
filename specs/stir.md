@@ -43,21 +43,24 @@ this change), which define every symbol below.
 | $v_i$, $\rho_i$ | The word that the prover commits to in full round $i$, on $L_i$, and the rate of its code; $v_0$ is the first word, which should equal $y$ |
 | $t_{i-1}$ | The number of queries of full round $i$, made to the word of round $i - 1$ |
 | $t_M$ | The number of queries of the final round |
-| $\mathsf{s}_i$, $n_i$ | The number of out-of-domain points, and the size of the quotient set, of full round $i$; the next paragraph defines the quotient set |
+| $\mathsf{s}_i$ | The number of out-of-domain points of full round $i$ |
+| $G_i$, $\psi_i$ | The quotient set and the degree-correction challenge of full round $i$, which the next paragraph defines |
 | $H_q$ | The $q$-ary entropy function, for $q = \vert \mathbb{E} \vert$ |
 | $\lambda$ | The security level, $-\log_2 \varepsilon_\mathsf{IOP}$ at $N = 2^{28}$, one value per regime |
 
 In full round $i$, the verifier samples $t_{i-1}$ points of
 $L_{i-1}^\mathsf{k}$ and $\mathsf{s}_i$ out-of-domain points of $\mathbb{E}$.
-The *quotient set* of the round consists of these points, without
-repetitions, and of padding points, the first of $1 + \xi, 2 + \xi, \ldots$
-that are not yet in it, so that it has exactly $n_i$ points. The number $n_i$
-is the smallest integer with $n_i \geqslant t_{i-1} + \mathsf{s}_i$ for which
-$\mathsf{k}$ divides the number of coefficients of the next word. The domain
-of the next word, $L_i$, is half as long as $L_{i-1}$, while the number of
-coefficients drops by the factor $\mathsf{k}$. So the rate drops by the factor
-$\mathsf{k} / 2$ in every round. This is how STIR differs from FRI, where the
-rate stays the same.
+The *quotient set* $G_i$ of the round consists of these points, without
+repetitions; so $\vert G_i \vert \leqslant t_{i-1} + \mathsf{s}_i$. The word
+$v_i$ of round $i$ has $d_i = \rho \vert D \vert / \mathsf{k}^i$
+coefficients. Its quotient by $G_i$ has $d_i - \vert G_i \vert$. The
+*degree correction* of the STIR paper, Definition 4.12, multiplies the
+quotient by $\sum_{l=0}^{\vert G_i \vert} (\psi_i X)^l$, for a challenge
+$\psi_i \in \mathbb{E}$, which restores $d_i$ coefficients. The domain of
+the next word, $L_i$, is half as long as $L_{i-1}$, while the number of
+coefficients drops by the factor $\mathsf{k}$. So the rate drops by the
+factor $\mathsf{k} / 2$ in every round. This is how STIR differs from FRI,
+where the rate stays the same.
 
 The queries of full round 1, $t_0$ of them, are the *first-round queries*.
 They are made to $v_0$. The verifier of the STARK opens one row of the main,
@@ -118,10 +121,7 @@ reference.
 
 The formula chooses $t_i$ so that $(1 - \delta(\rho_i))^{t_i} \leqslant
 2^{-\mathsf{sec}}$: each round's query error alone is at most
-$2^{-\mathsf{sec}}$ at the radius $\delta(\rho_i)$. It uses the rates
-$\rho_i$ that the codes would have if every $n_i$ were 0, which are at least
-the actual rates. A larger rate gives a smaller $\delta$, and so a larger
-$t_i$. The number $\mathsf{sec}$ is not $\lambda$. The chapter computes
+$2^{-\mathsf{sec}}$ at the radius $\delta(\rho_i)$. The number $\mathsf{sec}$ is not $\lambda$. The chapter computes
 $\lambda$ from all error terms, each at the radius that minimizes the total,
 and both its values are below 160.
 
@@ -133,10 +133,12 @@ radius approaches $1 - \rho_i$. So each query contributes fewer bits in the
 chapter than in the formula. This holds in every round, but it matters
 where it determines $\lambda$. The search in the next paragraph shows that,
 at $N = 2^{28}$, these are the last two rounds, which make the fewest
-queries. Without the minimum, the conjectured $\lambda$ is 127.61. With it,
-it is 137.92.
+queries. Without the minimum, the conjectured $\lambda$ is 126.66. With it,
+it is 136.93.
 
-The value 13 was found as follows. The test
+The value 13 was found as follows, for the protocol with padded quotient
+sets that preceded the degree correction (`triton-vm` `b2244985`), whose
+conjectured $\lambda$ was 137.92 with the minimum and 127.61 without it. The test
 `soundness_chapter_agrees_with_code` was modified to vary the numbers of
 queries at $N = 2^{28}$, where STIR has 7 full rounds and the final round.
 It tried every way of adding at most 3 queries to these 8 rounds. Only one
@@ -168,11 +170,11 @@ folds once more.
 padded height $2^{20}$ of the workload of `AUTORESEARCH.md`, and at the two
 padded heights for which the chapter reports $\lambda$:
 
-| $N$ | $\vert D \vert$ | $M$ | $t_0, \ldots, t_M$ | $n_1, \ldots, n_M$ | $\mathsf{s}_i$ |
-| ---: | ---: | ---: | :--- | :--- | ---: |
-| $2^{20}$ | $2^{23}$ | 4 | 84, 42, 28, 21, 17 | 88, 45, 33, 27 | 2 |
-| $2^{21}$ | $2^{24}$ | 4 | 84, 42, 28, 21, 17 | 88, 45, 33, 27 | 2 |
-| $2^{28}$ | $2^{31}$ | 7 | 84, 42, 28, 21, 17, 14, 13, 13 | 88, 45, 33, 27, 20, 21, 21 | 2 |
+| $N$ | $\vert D \vert$ | $M$ | $t_0, \ldots, t_M$ | $\mathsf{s}_i$ |
+| ---: | ---: | ---: | :--- | ---: |
+| $2^{20}$ | $2^{23}$ | 4 | 84, 42, 28, 21, 17 | 2 |
+| $2^{21}$ | $2^{24}$ | 4 | 84, 42, 28, 21, 17 | 2 |
+| $2^{28}$ | $2^{31}$ | 7 | 84, 42, 28, 21, 17, 14, 13, 13 | 2 |
 
 **Soundness.** The chapter STIR Soundness computes, for the default
 parameters at $N = 2^{28}$:
@@ -180,14 +182,14 @@ parameters at $N = 2^{28}$:
 | | proven $\lambda$ | conjectured $\lambda$ |
 | :--- | ---: | ---: |
 | Predecessor, FRI with $t = 80$ | 80.00 | 136.31 |
-| This change, STIR with $\mathsf{k} = 8$ | 81.54 | 137.92 |
+| This change, STIR with $\mathsf{k} = 8$ | 81.54 | 136.93 |
 
 Both values are at least the predecessor's, as rule 1 of `AUTORESEARCH.md`
 requires. The values of this change rely on the assumption on curves of
 section [Soundness](#soundness). With the proven bound for curves of the
-STIR paper, Theorem 4.1, instead, the proven $\lambda$ is 81.19; in the
+STIR paper, Theorem 4.1, instead, the proven $\lambda$ is 80.79; in the
 conjectured regime, the chapter uses no other bound, and $\lambda$ stays
-137.92. The test `soundness_chapter_agrees_with_code` checks all six values
+136.93. The test `soundness_chapter_agrees_with_code` checks all six values
 of this paragraph and the table.
 
 ## Implementation
@@ -210,14 +212,11 @@ after it change the following.
   not need distinct queries: Construction 5.2 samples them independently,
   and Lemma 5.4 bounds the error of round $i$'s queries by
   $(1 - \delta_{i-1})^{t_{i-1}}$ without using distinctness.
-- **Padded quotient sets.** In every full round, the prover pads the
-  quotient set to the fixed size $n_i$ with the padding points, which lie
-  outside $\mathbb{F}$. It sends the values of $v_i$ at
-  these points. The STIR paper corrects the degree of the quotient, because
-  the quotient set has a varying size. With a fixed size, the degree of the
-  quotient is known, and the degree correction and its challenge are
-  dropped. The chapter STIR Soundness analyzes the padded protocol. A fixed
-  size also lets the recursive verifier use loops of fixed length.
+- **Degree correction as in the STIR paper.** Commit `b2244985` replaced
+  the degree correction by quotient sets padded to a fixed size. Commit
+  `98ad4af6` reverts it. The prover now removes repeated points from the
+  union of query points and out-of-domain points, as the verifier does, so
+  both correct the degree with the same number of terms.
 - **Data for a recursive verifier.** The postscript of `Stir::verify`
   contains the quotient set and its values in every full round, and the
   polynomial of the final round.
@@ -238,12 +237,11 @@ The FRI snippets are removed.
 The prover supplies most of what the verifier would compute, through the
 secret input, and the verifier checks it.
 
-- **Quotient polynomials.** Let $u_1, \ldots, u_{n_i}$ be the points of the
-  quotient set of full round $i$. Let $a_1, \ldots, a_{n_i} \in \mathbb{E}$
+- **Quotient polynomials.** Let $u_1, \ldots, u_n$ be the points of the
+  quotient set $G_i$ of full round $i$. Let $a_1, \ldots, a_n \in \mathbb{E}$
   be the values of $v_i$ there: the values the prover claims at the
-  out-of-domain and padding points, and the folded values at the queried
-  points. The prover supplies the polynomial $Z = \prod_j (X - u_j)$, the
-  polynomial $A$ of degree less than $n_i$ with $A(u_j) = a_j$, and
+  out-of-domain points, and the folded values at the queried points. The prover supplies the polynomial $Z = \prod_j (X - u_j)$, the
+  polynomial $A$ of degree less than $n$ with $A(u_j) = a_j$, and
   $H = \sum_j (A - a_j)/(X - u_j)$. The quotient of round $i$, the word
   $(v_i - A)/Z$ on $L_i$, needs $A$ and $Z$. In effect, the verifier
   checks the supplied polynomials at one point $\gamma \in \mathbb{E}$:
@@ -270,6 +268,16 @@ secret input, and the verifier checks it.
   values of the revealed leaves. So the verifier folds them in one pass
   after computing $\gamma$, with the running sums on the stack. It evaluates
   $A$, $Z$ and $H$ at $\gamma$ by Horner's rule.
+- **Degree correction.** The verifier reads the quotient values $q$ of a
+  leaf of round $i$ from the proof hints, and folds the values
+  $q(w) (1 - (\psi_i w)^{n+1}) / (1 - \psi_i w)$ of the degree-corrected
+  word, with $n = \vert G_i \vert$. The leaf's points are $w = x \omega^j$,
+  for its root $x$ and the powers $\omega^j$ of a primitive
+  $\mathsf{k}$-th root of unity $\omega$, which are constants of the
+  program. Per leaf, it computes $\psi_i x$ and $\psi_i^{n+1} (x
+  \omega^{-1})^{n+1}$; per value, it multiplies the running power by
+  $\omega^{-(n+1)}$, and inverts the product of the fold's denominator and
+  $1 - \psi_i w$ with one `x_invert`.
 
 The proof hints are an argument of `StarkVerify` of their own:
 `_ *claim *proof *proof_hints`. The tests cover $\mathsf{k} = 4, 8, 16, 32$
@@ -312,12 +320,13 @@ do not apply to it.
 
 ## Completeness
 
-The chapter Completeness covers STIR (`triton-vm` commit `8b42ad59`). The
-verifier of STIR divides by the zerofier of a round's quotient set at points
-of $L_i$. This is zero only if an out-of-domain point of the round lies in
-$L_i$: the query points lie in $L_{i-1}^\mathsf{k}$, which is disjoint from
-$L_i$, and the padding points lie outside $\mathbb{F}$. The prover divides
-only as polynomials, exactly. The term
+The chapter Completeness covers STIR (`triton-vm` commits `8b42ad59` and
+`98ad4af6`). The verifier of STIR divides by the zerofier of a round's
+quotient set at points of $L_i$. This is zero only if an out-of-domain point
+of the round lies in $L_i$, since the query points lie in
+$L_{i-1}^\mathsf{k}$, which is disjoint from $L_i$. The degree correction
+divides by $1 - \psi_i w$ only where it is not zero. The prover divides only
+as polynomials, exactly. The term
 $\varepsilon_\mathsf{STIR} = \sum_i \mathsf{s}_i \vert L_i \vert /
 \vert \mathbb{E} \vert < 2 \vert D \vert / \vert \mathbb{E} \vert$
 replaces FRI's term for the last round. At $N = 2^{28}$, $\log_2
@@ -348,8 +357,6 @@ The chapter STIR Soundness treats each of the following.
   domain. The implementation has none. The chapter shows that the domains
   $L_i$ satisfy the condition of the STIR paper, Remark 5.3, under which the
   oracle is not needed.
-- **Padded quotient sets instead of degree correction.** See section
-  [triton-vm](#triton-vm).
 - **The first word.** The prover commits to $v_0$ separately from $y$. For
   each first-round query, the verifier of the STARK compares $v_0$ with $y$
   at one of the $\mathsf{k}$ points of the leaf
@@ -383,3 +390,18 @@ Procedure* of `AUTORESEARCH.md` replaces them.
 - **The peak memory** is expected to be neutral. The largest word of STIR
   is $v_0$ on $D$, the same length as FRI's first codeword, and every later
   word is shorter.
+
+**The degree correction.** One run of the harness measured `triton-vm`
+`98ad4af6` with `tasm-lib` `50e8e573`, which correct the degree, against the
+padded quotient sets of `fa288282` and `b5ac5491`, measured in the run of
+the report. The table heights are deterministic. Padded height $2^{20}$:
+
+| Quantity | Padded quotient sets | Degree correction |
+| :--- | ---: | ---: |
+| Max rows (RAM) | 636202 | 636186 |
+| Processor | 568986 | 597990 |
+| Op stack | 515271 | 547115 |
+| U32 | 85706 | 86854 |
+| Proof size (bytes) | 768256 | 767984 |
+
+The padded height stays $2^{20}$, and the RAM table stays the tallest.
