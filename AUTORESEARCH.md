@@ -810,7 +810,7 @@ to its column Idea. The maintainers may edit it; an agent does not.
 
 | Date | Idea | Report | Time, caching | Time, frugal | Memory, caching | Memory, frugal | Max rows |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| 2026-12-08 | I2 | [report](reports/2026-12-08-stir.md) | -1.90 % | -1.24 % | 1.54 % | -0.97 % | -2.78 % |
+| 2026-12-09 | I2 | [report](reports/2026-12-09-stir.md) | 0.00 % | 0.84 % | 1.43 % | 0.60 % | -2.78 % |
 
 ## 8. Rejected Ideas
 

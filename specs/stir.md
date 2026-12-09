@@ -421,17 +421,10 @@ Procedure* of `AUTORESEARCH.md` replaces them.
   is $v_0$ on $D$, the same length as FRI's first codeword, and every later
   word is shorter.
 
-**The degree correction.** One run of the harness measured `triton-vm`
-`98ad4af6` with `tasm-lib` `50e8e573`, which correct the degree, against the
-padded quotient sets of `fa288282` and `b5ac5491`, measured in the run of
-the report. The table heights are deterministic. Padded height $2^{20}$:
-
-| Quantity | Padded quotient sets | Degree correction |
-| :--- | ---: | ---: |
-| Max rows (RAM) | 636202 | 636186 |
-| Processor | 568986 | 597990 |
-| Op stack | 515271 | 547115 |
-| U32 | 85706 | 86854 |
-| Proof size (bytes) | 768256 | 767984 |
-
-The padded height stays $2^{20}$, and the RAM table stays the tallest.
+**Measured.** The report
+[2026-12-09-stir.md](../reports/2026-12-09-stir.md) measures the change at
+`triton-vm` `63d7e9ef` and `tasm-lib` `b17f81b5`. The proof size decreases
+from 1,115,720 to 767,984 bytes. The maximal row count, the height of the
+RAM table, increases from 618,978 to 636,186, by the 4 more first-round
+queries. The prover times and the peak memory of the frugal path are
+neutral, and the peak memory of the caching path improves.
