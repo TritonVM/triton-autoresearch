@@ -5,7 +5,7 @@
 - Implementation: `triton-vm` commit `553da899`, "feat!: Add STIR as an
   alternative low-degree test", by Jan Ferdinand Sauer. It was never merged.
   Rebased onto `master`, it is commit `0eea5a08` of the branch
-  `autoresearch/stir`.
+  `autoresearch-stir`.
 - Paper: file `ideas/stir.pdf`. G. Arnon, A. Chiesa, G. Fenzi, E. Yogev,
   [STIR: Reed–Solomon Proximity Testing with Fewer Queries](https://eprint.iacr.org/2024/390),
   IACR ePrint 2024/390, version of 27 January 2025, called *the STIR paper*
