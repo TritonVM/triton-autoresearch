@@ -69,7 +69,9 @@ query.
 
 `AUTORESEARCH.md`, section *Soundness*, defines $\lambda$ and the
 *predecessor*. In this specification, the predecessor is `triton-vm`
-`2eb529e6`, `tasm-lib` `8d0c3d7c` and `twenty-first` `9b0530d1`. Its
+`2eb529e6`, `tasm-lib` `8d0c3d7c` and `twenty-first` `d30ba460`, the
+`master` of each, except that `tasm-lib` `8d0c3d7c` adds a document to
+`master`. Its
 low-degree test is FRI with $t = 80$ queries. It has $\lambda = 80$ in the
 proven and $\lambda = 136.31$ in the conjectured regime.
 
@@ -101,6 +103,15 @@ proven and $\lambda = 136.31$ in the conjectured regime.
 5. **The recursive verifier verifies STIR.** tasm-lib's `StarkVerify` runs
    the low-degree test with the new snippet `StirVerify`, and the FRI
    snippets are removed. Section [tasm-lib](#tasm-lib) describes it.
+6. **FRI is deprecated.** `LdtChoice::Fri`, `Stark::fri`,
+   `VerifierPostscript::Fri` and the public types of the module `fri` are
+   marked `#[deprecated]`. FRI keeps working, so that proofs made with it
+   can still be verified; a later major release removes it.
+7. **The number of proof items.** The new method `Stark::num_proof_items`
+   gives the number of proof items of a proof of a given padded height, for
+   the low-degree test in use. It replaces counting FRI's rounds with
+   `Stark::fri(padded_height).num_rounds()`, which consumers such as
+   neptune-core use to bound the number of proof items.
 
 ## Parameters
 
@@ -202,8 +213,8 @@ after it change the following.
 
 - **Performance of the prover.** It builds the Merkle trees, and
   interpolates and evaluates, in parallel. It divides out the zerofier with
-  the parallel clean division of `twenty-first` `9b0530d1`. The predecessor
-  depends on that commit too.
+  the parallel clean division of `twenty-first`, for polynomials over the
+  extension field; see section [twenty-first](#twenty-first).
 - **Queries with replacement.** The in-domain queries are sampled
   independently and uniformly, with replacement. Commit `553da899` instead
   made more queries than $t_i$, so that at least $t_i$ of them stayed
@@ -222,9 +233,13 @@ after it change the following.
   polynomial of the final round.
 - **Parameters.** The folding factor is a field of `Stark`, the default
   regime is `Conjectured`, and every round makes at least 13 queries.
+- **Deprecation of FRI** (commit `4df7da9b`) and **`Stark::num_proof_items`**
+  (commit `c037e71a`), items 6 and 7 of section [The Change](#the-change). A
+  test compares `Stark::num_proof_items` with the items of proofs, for FRI
+  and for STIR with and without full rounds.
 - **Specification.** The chapter STIR Soundness is new. The chapters
   Soundness and FRI Soundness are regenerated for the new default
-  parameters.
+  parameters. The chapter FRI Soundness notes that FRI is deprecated.
 
 ### tasm-lib
 
@@ -237,25 +252,27 @@ The FRI snippets are removed.
 The prover supplies most of what the verifier would compute, through the
 secret input, and the verifier checks it.
 
-- **Quotient polynomials.** Let $u_1, \ldots, u_n$ be the points of the
-  quotient set $G_i$ of full round $i$. Let $a_1, \ldots, a_n \in \mathbb{E}$
-  be the values of $v_i$ there: the values the prover claims at the
-  out-of-domain points, and the folded values at the queried points. The prover supplies the polynomial $Z = \prod_j (X - u_j)$, the
-  polynomial $A$ of degree less than $n$ with $A(u_j) = a_j$, and
-  $H = \sum_j (A - a_j)/(X - u_j)$. The quotient of round $i$, the word
-  $(v_i - A)/Z$ on $L_i$, needs $A$ and $Z$. In effect, the verifier
-  checks the supplied polynomials at one point $\gamma \in \mathbb{E}$:
-  that $Z(\gamma)
-  = \prod_j (\gamma - u_j)$ and $H(\gamma) = \sum_j (A(\gamma) - a_j) /
-  (\gamma - u_j)$. The second identity of rational functions holds only if
-  $A(u_j) = a_j$ for every $j$. If a supplied polynomial is wrong, the
-  identities fail at all but few $\gamma$, by the Schwartz–Zippel lemma.
-  `tasm-lib:tasm-lib/src/verifier/agreement.md` gives the exact form of
-  the checks. It computes
-  $\gamma$ as a hash of the supplied polynomials, with the stateless `hash`
-  instruction, so the Fiat-Shamir sponge is untouched. In the random-oracle
-  model, $\gamma$ is then uniform and independent of the supplied
-  polynomials.
+- **Quotient polynomials.** Let $G_i$ be the quotient set of full round
+  $i$, $a_p$ the value of $v_i$ at $p \in G_i$ (the value the prover
+  claims at an out-of-domain point, or the folded value at a queried
+  point), $Z_i = \prod_{p \in G_i} (X - p)$, and $W_i$ the points of the
+  leaves that round $i + 1$ reveals. The quotient of round $i$ is the word
+  $(v_i - A_i)/Z_i$ on $L_i$, with $A_i$ the polynomial of degree less
+  than $\vert G_i \vert$ with $A_i(p) = a_p$. The prover supplies $A_i$;
+  for every $w \in W_i$, the quotient value
+  $q_w = (v_i(w) - A_i(w))/Z_i(w)$; and the polynomial
+  $M_i = \sum_{p} (A_i - a_p)/(X - p) + \sum_{w} (A_i - A_i(w) + q_w (Z_i -
+  Z_i(w)))/(X - w)$. After the last challenge of the transcript, the
+  verifier absorbs the supplied values into the sponge and squeezes a point
+  $\gamma \in \mathbb{E}$. It computes $Z_i(\gamma)$ from the points and
+  checks $\sum_p (A_i(\gamma) - a_p)/(\gamma - p) + \sum_w (A_i(\gamma) + q_w
+  Z_i(\gamma) - v_i(w))/(\gamma - w) = M_i(\gamma)$. As a rational function
+  of $\gamma$, the left side has a pole at $p$ unless $A_i(p) = a_p$, and at
+  $w$ unless $q_w$ is the quotient value. So a wrong supplied value makes the
+  identity fail at all but few $\gamma$, by the Schwartz–Zippel lemma. The
+  final round checks its polynomial against the folded values in the same
+  way. `tasm-lib:tasm-lib/src/verifier/agreement.md` gives the exact form of
+  the checks and bounds the probability that a wrong value passes.
 - **Folded indices.** Several queries of a round can fold to the same index
   of $L_{i-1}^\mathsf{k}$. The prover supplies the distinct folded indices,
   in order of first occurrence. The caller writes a table to memory, the
@@ -267,7 +284,7 @@ secret input, and the verifier checks it.
 - **Folding.** No check before the computation of $\gamma$ uses the folded
   values of the revealed leaves. So the verifier folds them in one pass
   after computing $\gamma$, with the running sums on the stack. It evaluates
-  $A$, $Z$ and $H$ at $\gamma$ by Horner's rule.
+  the supplied polynomials at $\gamma$ by Horner's rule.
 - **Degree correction.** The verifier reads the quotient values $q$ of a
   leaf of round $i$ from the proof hints, and folds the values
   $q(w) (1 - (\psi_i w)^{n+1}) / (1 - \psi_i w)$ of the degree-corrected
@@ -282,16 +299,29 @@ secret input, and the verifier checks it.
 The proof hints are an argument of `StarkVerify` of their own:
 `_ *claim *proof *proof_hints`. The tests cover $\mathsf{k} = 4, 8, 16, 32$
 in both regimes. `tasm-lib:tasm-lib/src/verifier/agreement.md` records why
-the tasm verifier accepts exactly the proofs that the Rust verifier
-accepts.
+the tasm verifier accepts the proofs that the Rust verifier accepts, and
+only those. It lists two exceptions, both accepted: the tasm verifier
+divides by zero where the Rust verifier does not with probability below
+$2^{-158}$, a completeness error; and it may accept where the Rust
+verifier panics, if an out-of-domain point is a point that the next round
+reads, with probability at most $Q \cdot 2^{-159}$ for a prover that
+evaluates Tip5 $Q$ times, a soundness error.
 
 Since the FRI snippets are removed, `StarkVerify` cannot verify a proof whose
 low-degree test is FRI. With the default parameters, there are no such
-proofs. `StirVerify` accepts every `Stark` that does not select FRI.
+proofs. `StirVerify` accepts every `Stark` that does not select FRI. A test
+compares the number of proof items that `StarkVerify` allows with
+`Stark::num_proof_items` at every padded height from $2^8$ to $2^{28}$.
 
 ### twenty-first
 
-No change.
+The prover needs `par_clean_divide` for polynomials over the extension field.
+`twenty-first` `master` has it for the base field only. The branch
+`audit-fixes` of `twenty-first`, not yet merged, makes it generic over the
+field (commit `37631a84`). `triton-vm` and `tasm-lib` depend on that branch,
+at commit `dfc5ae84`, through `[patch.crates-io]`. Before their pull
+requests are merged, `audit-fixes` must be merged into `twenty-first` and
+released, and the patch replaced by that release.
 
 ## Soundness
 
