@@ -98,20 +98,19 @@ the number of digests that the authentication paths of the queries share.
 
 ## Allowance A4
 
-Allowance A4 relaxes rule 2 for all metrics, under the condition that the
-costs are only those of the constraints, helper variables and
-degree-lowering columns that the specification lists. The specification
-lists two new constraints, one in the Program Table and one in the
-Processor Table, and one new degree-lowering column; the helper variables
-`hv0` of `recurse` and `hv1` of `recurse_or_return` are columns that exist.
-The previous section attributes every Ram row of the difference to these
-costs.
+Allowance A4 relaxes rule 2 for every metric, for a change that removes a
+disagreement between the VM and the AIR and contains nothing else. The four
+defects of [specs/audit-fixes.md](../specs/audit-fixes.md) are such
+disagreements: D1, D2 and D4 are soundness errors, and D3 is a completeness
+error. The change consists of their fixes, and the previous section
+attributes every Ram row of the difference to the one new main column and
+the two new constraints that the fixes add.
 
-The allowance also relaxes the rule on immutable parameters for programs
-that jump to the address of an argument. The change of the VM in
+The allowance also relaxes the rule on immutable parameters for executions on
+which the predecessor's VM and AIR disagree. The change of the VM in
 [specs/audit-fixes.md](../specs/audit-fixes.md), section *The Change*,
-changes the semantics of exactly these executions: on them, the VM of the
-predecessor and its AIR disagree.
+changes the semantics of exactly the executions that reach the address of an
+argument, and on these the predecessor's VM and AIR disagree.
 
 ## Soundness
 

@@ -562,7 +562,7 @@ allowance names it in its commit message.
 | A1 | Smaller instruction set, after a better recursive verifier exists | Existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | Only instructions that satisfy the two conditions of allowance A1 in section [Immutable Parameters](#3-immutable-parameters) | 2026-11-25 |
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
-| A4 | The fixes of idea I16: the AIR rejects the executions that the VM rejects, and accepts the executions that the VM accepts, in the four cases of its specification | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)), for programs that jump to the address of an argument | Only the costs of the constraints, helper variables and degree-lowering columns that the specification lists, as the comparison report shows; only the semantics of executions that reach the address of an argument, on which the predecessor's VM and AIR disagree | 2026-12-11, by the driver, in the fork |
+| A4 | The removal of a disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -582,6 +582,24 @@ hold after it.
 
 The comparison report of the change states how each condition was checked,
 and the change of every metric.
+
+*Allowance A4.* The VM and the AIR *disagree* on an execution if one of the
+following holds.
+
+1. **Soundness error.** The verifier accepts a proof of a claim that the VM
+   does not produce: the program, input and output of the claim are not those
+   of a run of the VM, or the VM crashes on that program and input.
+2. **Completeness error.** The VM produces a claim, but the honest prover
+   cannot produce a proof of it that the verifier accepts.
+
+A change *removes* a disagreement if the VM and the AIR agree on every
+execution of that kind after the change. Removing a disagreement takes
+precedence over every metric: a change that removes one passes rule 2 of
+section [Performance](#2-performance) whatever it costs. The change must not
+contain anything else, so that the comparison report can attribute every
+degradation to the removal. If the VM is changed rather than the AIR, the
+semantics change only on executions on which the predecessor's VM and AIR
+disagree; the specification of the change names them.
 
 ## 3. Immutable Parameters
 
