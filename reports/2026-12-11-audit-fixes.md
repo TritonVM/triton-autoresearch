@@ -145,10 +145,18 @@ candidate.
   harness: triton-autoresearch `f7c3549b`. The commits of triton-vm after
   `804f9a21` on its branch change only the specification.
 - After the measurement, the branches `autoresearch-audit-fixes` were rebased
-  onto a commit on `autoresearch-stir` that changes only the configuration of
-  GitHub's CI. The measured candidate `804f9a21` and `d60ad5dc` correspond
-  to `80ec62af` of triton-vm and `4ab57986` of tasm-lib, which differ from
-  them only in the files under `.github/workflows`.
+  onto new commits on `autoresearch-stir`. In both repositories, one commit
+  changes only the configuration of GitHub's CI, and the dependency on the
+  branch `audit-fixes` of twenty-first is replaced by its release v4.0.0,
+  which differs from `dfc5ae84` only in its changelog and version number. In
+  triton-vm, two further commits satisfy rustfmt, the line-length check of
+  the CI and clippy of Rust 1.100 without changing behavior. In tasm-lib, a
+  further commit removes the two tests `decode_vec_array_u32_0` and
+  `decode_vec_array_u64_0`, which encode lists of zero-length arrays that
+  twenty-first `dfc5ae84` refuses to encode, and another computes the bound
+  `max_hints_len` in `u64` instead of `usize`, which removes an overflow on
+  32-bit targets and leaves the value on 64-bit targets unchanged. The measured candidate `804f9a21` and `d60ad5dc`
+  corresponds to `0e37c0be` of triton-vm and `c8bec0d0` of tasm-lib.
 - Commands, from `harness/`: `cargo run --release --features proof-hints --
   measure avorai-k48` for the predecessor and for the candidate, then
   `cargo run --release -- compare audit-fixes avorai-k48 1 2 3`.
