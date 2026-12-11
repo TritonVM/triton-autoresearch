@@ -719,7 +719,7 @@ information. The agent updates the status whenever it changes.
 | I13 | New instructions for the inner loops of the recursive verifier, such as FRI folding or the DEEP update | agent | | proposed | Allowance A1 permits deleting the instructions they make obsolete |
 | I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | | proposed | Targets the RAM and Processor tables of the recursive verifier. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
 | I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
-| I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | testing | Allowance A4 covers the cost of the fixes |
+| I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | passed | Allowance A4 covers the cost of the fixes |
 
 ## 5. Documentation
 
@@ -813,6 +813,7 @@ to its column Idea. The maintainers may edit it; an agent does not.
 | Date | Idea | Report | Time, caching | Time, frugal | Memory, caching | Memory, frugal | Max rows |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | 2026-12-09 | I2 | [report](reports/2026-12-09-stir.md) | 0.00 % | 0.84 % | 1.43 % | 0.60 % | -2.78 % |
+| 2026-12-11 | I16 | [report](reports/2026-12-11-audit-fixes.md) | 0.76 % | 0.29 % | -0.13 % | -0.30 % | -0.19 % |
 
 ## 8. Rejected Ideas
 
