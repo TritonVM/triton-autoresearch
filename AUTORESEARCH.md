@@ -562,7 +562,7 @@ allowance names it in its commit message.
 | A1 | Smaller instruction set, after a better recursive verifier exists | Existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | Only instructions that satisfy the two conditions of allowance A1 in section [Immutable Parameters](#3-immutable-parameters) | 2026-11-25 |
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
-| A4 | The removal of a disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
+| A4 | The removal of a noticeable disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -592,10 +592,25 @@ following holds.
 2. **Completeness error.** The VM produces a claim, but the honest prover
    cannot produce a proof of it that the verifier accepts.
 
+A disagreement is *noticeable* if it occurs with a probability above the
+error that the protocol already permits. For a soundness error, some prover
+makes the verifier accept a proof of such a claim with probability greater
+than $2^{-\lambda}$, where $\lambda$ is the predecessor's proven security
+level in the chapter
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md).
+For a completeness error, the honest prover fails on such a claim with
+probability greater than the predecessor's completeness error
+$\varepsilon_\mathsf{C}$ in the chapter
+[Completeness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/completeness.md).
+A disagreement that is not noticeable is *negligible*.
+
 A change *removes* a disagreement if the VM and the AIR agree on every
-execution of that kind after the change. Removing a disagreement takes
-precedence over every metric: a change that removes one passes rule 2 of
-section [Performance](#2-performance) whatever it costs. The change must not
+execution of that kind after the change. Removing a noticeable disagreement
+takes precedence over every metric: a change that removes one passes rule 2
+of section [Performance](#2-performance) whatever it costs. Removing a
+negligible disagreement does not qualify for the allowance. The
+specification of the change states the probability of each disagreement it
+removes. The change must not
 contain anything else, so that the comparison report can attribute every
 degradation to the removal. If the VM is changed rather than the AIR, the
 semantics change only on executions on which the predecessor's VM and AIR

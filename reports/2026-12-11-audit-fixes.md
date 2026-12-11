@@ -99,10 +99,16 @@ the number of digests that the authentication paths of the queries share.
 ## Allowance A4
 
 Allowance A4 relaxes rule 2 for every metric, for a change that removes a
-disagreement between the VM and the AIR and contains nothing else. The four
-defects of [specs/audit-fixes.md](../specs/audit-fixes.md) are such
+noticeable disagreement between the VM and the AIR and contains nothing else.
+The four defects of [specs/audit-fixes.md](../specs/audit-fixes.md) are such
 disagreements: D1, D2 and D4 are soundness errors, and D3 is a completeness
-error. The change consists of their fixes, and the previous section
+error. Each occurs with probability 1, far above $2^{-81.54}$ and
+$\varepsilon_\mathsf{C} = 2^{-155.4}$. For D1, D2 and D4, the trace of a false
+claim satisfies every constraint, so the prover makes the verifier accept its
+proof whatever the verifier's challenges. For D3, the Evaluation Argument
+between the Processor Table and the Hash Table fails for every program that
+begins with `merkle_step` or `merkle_step_mem`, so the honest prover fails on
+every such claim. The change consists of their fixes, and the previous section
 attributes every Ram row of the difference to the one new main column and
 the two new constraints that the fixes add.
 

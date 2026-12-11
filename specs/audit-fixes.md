@@ -49,6 +49,15 @@ prover fail for a claim that the VM confirms.
   could execute its padding words, `push 0` followed by `halt`, so an
   execution that fails by running past the end of $P$ could be proven to halt.
 
+Each defect is a noticeable disagreement in the sense of allowance A4 of
+`AUTORESEARCH.md`: it occurs with probability 1. For the soundness defects of
+D1, D2 and D4, the trace of the false claim satisfies every constraint, so the
+verifier accepts its proof whatever its challenges. For the completeness
+defects of D2 and D3, the constraints contradict the honest trace, so the
+honest prover fails on every such claim. Both probabilities exceed the
+predecessor's errors, $2^{-81.54}$ for soundness in the proven regime and
+$\varepsilon_\mathsf{C} = 2^{-155.4}$ for completeness.
+
 ## The Change
 
 All changes are in `triton-vm`. `tasm-lib` changes only because its
