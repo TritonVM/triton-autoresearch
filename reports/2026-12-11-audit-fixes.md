@@ -144,6 +144,11 @@ candidate.
   on the branches `autoresearch-audit-fixes`, twenty-first `dfc5ae84`. The
   harness: triton-autoresearch `f7c3549b`. The commits of triton-vm after
   `804f9a21` on its branch change only the specification.
+- After the measurement, the branches `autoresearch-audit-fixes` were rebased
+  onto a commit on `autoresearch-stir` that changes only the configuration of
+  GitHub's CI. The measured candidate `804f9a21` and `d60ad5dc` correspond
+  to `80ec62af` of triton-vm and `4ab57986` of tasm-lib, which differ from
+  them only in the files under `.github/workflows`.
 - Commands, from `harness/`: `cargo run --release --features proof-hints --
   measure avorai-k48` for the predecessor and for the candidate, then
   `cargo run --release -- compare audit-fixes avorai-k48 1 2 3`.
