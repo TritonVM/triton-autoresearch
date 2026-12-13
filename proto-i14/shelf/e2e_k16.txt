@@ -1,0 +1,12 @@
+== k16 FACT=80
+Optimal clock frequency is 16516 Hz (1024 padded height / (62 ms / 1 iterations))
+| Subroutine                                                                                                          |            Processor |              OpStack |                  Ram |                 Hash |                  U32 |
+| ··tasmlib_verifier_vm_proof_iter_dequeue_next_as_log2paddedheight                                                   |         158 (  0.1%) |         118 (  0.1%) |           8 (  0.0%) |           6 (  0.0%) |           3 (  0.0%) |
+| ··tasmlib_verifier_stir_verify                                                                                      |       47054 ( 25.9%) |       47064 ( 28.5%) |       27425 (  8.8%) |        7595 (  6.2%) |       12904 ( 62.6%) |
+| Total                                                                                                               |      181465 (100.0%) |      164906 (100.0%) |      310937 (100.0%) |      123072 (100.0%) |       20628 (100.0%) |
+== k16 FACT=1000
+Optimal clock frequency is 24308 Hz (16384 padded height / (674 ms / 1 iterations))
+| Subroutine                                                                                                          |            Processor |              OpStack |                  Ram |                 Hash |                  U32 |
+| ··tasmlib_verifier_vm_proof_iter_dequeue_next_as_log2paddedheight                                                   |         158 (  0.1%) |         118 (  0.1%) |           8 (  0.0%) |           6 (  0.0%) |           3 (  0.0%) |
+| ··tasmlib_verifier_stir_verify                                                                                      |       87003 ( 38.9%) |       84104 ( 41.6%) |       54472 ( 16.1%) |       15219 ( 11.1%) |       24110 ( 64.3%) |
+| Total                                                                                                               |      223483 (100.0%) |      201992 (100.0%) |      337987 (100.0%) |      136744 (100.0%) |       37490 (100.0%) |

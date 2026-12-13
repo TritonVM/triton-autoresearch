@@ -1,0 +1,12 @@
+diff --git a/harness/src/main.rs b/harness/src/main.rs
+index 9e91ad8..221ace6 100644
+--- a/harness/src/main.rs
++++ b/harness/src/main.rs
+@@ -126,6 +126,7 @@ pub fn stark() -> tasm_lib::triton_vm::prelude::Stark {
+         .with_ldt_choice(LdtChoice::Stir)
+         .with_soundness(ProximityRegime::Conjectured)
+         .with_log2_stir_folding_factor(log2_k.parse().unwrap())
++        .with_stir_num_first_round_queries(80)
+ }
+ 
+ fn main() {

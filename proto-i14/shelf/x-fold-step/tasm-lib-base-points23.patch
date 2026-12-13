@@ -1,0 +1,240 @@
+diff --git a/tasm-lib/src/verifier/stir.rs b/tasm-lib/src/verifier/stir.rs
+index 6876b2a0..fd0054ec 100644
+--- a/tasm-lib/src/verifier/stir.rs
++++ b/tasm-lib/src/verifier/stir.rs
+@@ -520,13 +520,13 @@ impl StirVerify {
+     /// The regions of one dynamically allocated page that hold the
+     /// intermediate results. Each region holds at most `2^26` words.
+     const REGION_SHIFT: u32 = 26;
+-    /// Per call of `process_queries`, appended: the points x^4 of the leaves,
+-    /// the points x, and the folded answers.
++    /// Per call of `process_queries`, appended: the pairs (x^4, x) of the
++    /// leaves, and the folded answers.
+     const R_POINTS: u32 = 2;
+-    const R_XS: u32 = 3;
+     const R_ANSWERS: u32 = 4;
+     const R_OOD_NODES: u32 = 5;
+-    const R_MERKLE_TASKS: u32 = 6;
++    /// Per call: *leaf, *u, *u_end, L, root; 16 words each.
++    const R_MERKLE_CALLS: u32 = 6;
+     /// Per call: count, *y, *x, *answers, *leafs, *q, omega.
+     const R_CALLS: u32 = 7;
+     /// Per full round: num_ood, *ood, n, *A, *M.
+@@ -581,7 +581,6 @@ impl BasicSnippet for StirVerify {
+         let v_out = alloc(1);
+         let v_out_done = alloc(1);
+         let v_has_pre = alloc(1);
+-        let v_num_tasks = alloc(1);
+         let v_dom_len = alloc(1);
+         let v_dom_off = alloc(1);
+         let v_dom_gen = alloc(1);
+@@ -619,7 +618,6 @@ impl BasicSnippet for StirVerify {
+         let v_qcur = alloc(1);
+         // the arrays of the current call, and the count of the previous one
+         let v_ybase = alloc(1);
+-        let v_xbase = alloc(1);
+         let v_ansbase = alloc(1);
+         let v_prev_count = alloc(1);
+         let v_oodbase = alloc(1);
+@@ -680,6 +678,7 @@ impl BasicSnippet for StirVerify {
+         let precompute = label("precompute");
+         let final_round = label("final_round");
+         let merkle_loop = label("merkle_loop");
++        let merkle_leaf_loop = label("merkle_leaf_loop");
+         let merkle_traverse = label("merkle_traverse");
+         let dequeue_response = label("dequeue_response");
+         let finish = label("finish");
+@@ -763,22 +762,13 @@ impl BasicSnippet for StirVerify {
+                 push 13 eq assert error_id {Self::WRONG_LEAF_SIZE_INDICATOR}
+                 push {FOLDING_FACTOR} eq assert error_id {Self::WRONG_LEAF_LENGTH}
+ 
+-                // record the Merkle authentication for later
+-                // root, 1, node index L + f, *leaf: see `merkle_loop`
+-                {&ld(&v_root)}
+-                push 1
+-                {&ld(&v_upos)} dup 8 add read_mem 1 pop 1 {&ld(&v_folded_len)} add
+-                dup 7 addi 2
+-                {&region(Self::R_MERKLE_TASKS)} {&ld(&v_num_tasks)} push 8 mul add
+-                write_mem 5 write_mem 3 pop 1
+-                {&ld(&v_num_tasks)} addi 1 {&st(&v_num_tasks)}
+ 
+                 // root of the query: x = offset · generator^f
+                 {&ld(&v_upos)} dup 2 add read_mem 1 pop 1
+                 {&ld(&v_dom_gen)} pow {&ld(&v_dom_off)} mul
+-                dup 0 {&ld(&v_xbase)} dup 4 add write_mem 1 pop 1
+-                dup 0 dup 0 mul dup 0 mul
+-                {&ld(&v_ybase)} dup 4 add write_mem 1 pop 1
++                // the pair (x^4, x) at *points + 2u
++                dup 0 dup 0 dup 0 mul dup 0 mul
++                {&ld(&v_ybase)} dup 5 dup 0 add add write_mem 2 pop 1
+                 // _ count u *leaf x
+ 
+                 pick 1 addi 2
+@@ -860,14 +850,12 @@ impl BasicSnippet for StirVerify {
+                 call {dyn_malloc} {&st(&v_out)}
+                 push 0 {&st(&v_out_done)}
+                 push 0 {&st(&v_has_pre)}
+-                push 0 {&st(&v_num_tasks)}
+                 push 0 {&st(&v_num_ood)}
+                 push 0 {&st(&v_k)}
+                 push 0 {&st(&v_rho)}
+                 push 0 {&st(&v_maxlen)}
+                 push 0 {&st(&v_prev_count)}
+                 {&region(Self::R_POINTS)} {&st(&v_ybase)}
+-                {&region(Self::R_XS)} {&st(&v_xbase)}
+                 {&region(Self::R_ANSWERS)} {&st(&v_ansbase)}
+                 {&region(Self::R_OOD_NODES)} {&st(&v_oodbase)}
+                 {&read_param(param::DOMAIN_LENGTH)} {&st(&v_dom_len)}
+@@ -896,7 +884,7 @@ impl BasicSnippet for StirVerify {
+                 call {final_round}
+                 call {finish}
+ 
+-                {&ld(&v_num_tasks)} push 0
++                {&ld(&v_k)} push 0
+                 call {merkle_loop}
+                 pop 2
+ 
+@@ -946,8 +934,7 @@ impl BasicSnippet for StirVerify {
+                 call {dequeue_response} {&st(&v_leafs)}
+ 
+                 // the arrays of this call follow those of the previous one
+-                {&ld(&v_ybase)} {&ld(&v_prev_count)} add {&st(&v_ybase)}
+-                {&ld(&v_xbase)} {&ld(&v_prev_count)} add {&st(&v_xbase)}
++                {&ld(&v_ybase)} {&ld(&v_prev_count)} push 2 mul add {&st(&v_ybase)}
+                 {&ld(&v_ansbase)} {&ld(&v_prev_count)} push 3 mul add {&st(&v_ansbase)}
+ 
+                 {&ld(&v_dom_len)} push 4 swap 1 div_mod pop 1
+@@ -990,8 +977,15 @@ impl BasicSnippet for StirVerify {
+                 {&ld(&v_cursor)} {&ld(&v_count)} push 12 mul {&ld(&v_has_pre)} mul add
+                 {&st(&v_cursor)}
+ 
+-                // record the call
+-                {&ld(&v_leafs)} {&ld(&v_ansbase)} {&ld(&v_xbase)} {&ld(&v_ybase)}
++                // record the Merkle authentication of the leaves, for
++                // `merkle_loop`: *leaf, *u, *u_end, L, root
++                {&ld(&v_folded_len)} {&ld(&v_upos)} {&ld(&v_count)} add
++                {&ld(&v_upos)} {&ld(&v_leafs)} addi 3 {&ld(&v_root)}
++                {&region(Self::R_MERKLE_CALLS)} {&ld(&v_k)} push 16 mul add
++                write_mem 5 write_mem 4 pop 1
++
++                // record the call; the points x^4 and x interleave
++                {&ld(&v_leafs)} {&ld(&v_ansbase)} {&ld(&v_ybase)} addi 1 {&ld(&v_ybase)}
+                 {&ld(&v_count)}
+                 {&region(Self::R_CALLS)} {&ld(&v_k)} push 8 mul add
+                 write_mem 5
+@@ -1099,7 +1093,7 @@ impl BasicSnippet for StirVerify {
+             // _ count u
+             {dup_in_domain_loop}:
+                 dup 1 dup 1 eq skiz return
+-                {&ld(&v_ybase)} dup 1 add read_mem 1 pop 1
++                {&ld(&v_ybase)} dup 1 dup 0 add add read_mem 1 pop 1
+                 push 0 push 0 pick 2
+                 {&ld(&v_o)} {&xfe_eq}
+                 {&ld(&v_dup)} add {&st(&v_dup)}
+@@ -1309,7 +1303,7 @@ impl BasicSnippet for StirVerify {
+             // For the points y of the call at `v_call` and their answers a:
+             // Z(γ) = ∏ (γ - y), S1 = Σ 1/(γ - y), S2 = Σ a/(γ - y).
+             {nodes}:
+-                {&field_of(&v_call, 1)} {&field_of(&v_call, 0)} add
++                {&field_of(&v_call, 1)} {&field_of(&v_call, 0)} dup 0 add add
+                 {&field_of(&v_call, 1)}
+                 {&region(Self::R_INV)}
+                 push 0 push 0 push 1
+@@ -1323,7 +1317,7 @@ impl BasicSnippet for StirVerify {
+             // _ *y_stop *y *inv [Z] [S1]
+             {node_loop}:
+                 dup 7 dup 9 eq skiz return
+-                pick 7 read_mem 1 addi 2 place 8
++                pick 7 read_mem 1 addi 3 place 8
+                 {&ld(&v_gamma)} pick 3 push -1 mul add
+                 // _ *y_stop *y *inv [Z] [S1] [γ - y]
+                 dup 2 dup 2 dup 2 pick 11 pick 11 pick 11 xx_mul
+@@ -1354,13 +1348,13 @@ impl BasicSnippet for StirVerify {
+             // and TV = Σ g(x ω^j)/(γ - x ω^j).
+             {w_points}:
+                 {&field_of(&v_call, 6)} {&st(&v_omega_w)}
+-                {&field_of(&v_call, 1)} {&field_of(&v_call, 0)} add
++                {&field_of(&v_call, 1)} {&field_of(&v_call, 0)} dup 0 add add
+                 {&field_of(&v_call, 1)}
+                 push 0 push 0 push 0
+                 call {inverse_sum_loop}
+                 {&ld(&v_c4)} xx_mul {&st(&v_sw)} pop 2
+ 
+-                {&field_of(&v_call, 2)} {&field_of(&v_call, 0)} add
++                {&field_of(&v_call, 2)} {&field_of(&v_call, 0)} dup 0 add add
+                 {&field_of(&v_call, 2)}
+                 {&region(Self::R_INV)}
+                 {&field_of(&v_call, 4)} addi 3
+@@ -1375,14 +1369,14 @@ impl BasicSnippet for StirVerify {
+             // _ *y_stop *y [acc]
+             {inverse_sum_loop}:
+                 dup 4 dup 4 eq skiz return
+-                pick 3 read_mem 1 addi 2 place 4
++                pick 3 read_mem 1 addi 3 place 4
+                 {&ld(&v_g4)} pick 3 push -1 mul add x_invert xx_add
+                 recurse
+ 
+             // _ *x_stop *x *inv *v [TV]
+             {w_loop}:
+                 dup 6 dup 6 eq skiz return
+-                pick 5 read_mem 1 addi 2 place 6
++                pick 5 read_mem 1 addi 3 place 6
+                 dup 0 {&ld(&v_omega_w)} mul
+                 // _ *x_stop *x *inv *v [TV] x xω
+                 {&ld(&v_gamma)} dup 4 push -1 mul add x_invert
+@@ -1400,15 +1394,26 @@ impl BasicSnippet for StirVerify {
+                 pick 3 addi 14 place 3
+                 recurse
+ 
+-            // _ n i
++        );
++        let part_6 = triton_asm!(
++            // _ n c, over the calls of `process_queries`
+             {merkle_loop}:
+                 dup 1 dup 1 eq skiz return
+-                {&region(Self::R_MERKLE_TASKS)} dup 1 push 8 mul add addi 7
+-                read_mem 5 read_mem 3 pop 1
+-                // _ n i [root] 1 node_index *leaf
++                {&region(Self::R_MERKLE_CALLS)} dup 1 push 16 mul add addi 8
++                read_mem 5 read_mem 4 pop 1
++                call {merkle_leaf_loop}
++                pop 5 pop 4
++                addi 1
++                recurse
++
++            // _ L *u_end *u *leaf [root], with *leaf the leaf's first value
++            {merkle_leaf_loop}:
++                dup 6 dup 8 eq skiz return
++                push 1 dup 9 dup 8 read_mem 1 pop 1 add
++                // _ L *u_end *u *leaf [root] 1 (node index L + f)
+                 // `hash_varlen` of the 12 words of the leaf, inlined.
+                 // `sponge_absorb_mem` overwrites the 4 words below the pointer.
+-                push 0 push 0 push 0 push 0 pick 4
++                push 0 push 0 push 0 push 0 dup 11
+                 sponge_init
+                 sponge_absorb_mem
+                 addi 1 read_mem 2 pop 1
+@@ -1418,11 +1423,11 @@ impl BasicSnippet for StirVerify {
+                 sponge_squeeze pick 9 pick 9 pick 9 pick 9 pick 9 pop 5
+                 // The node index is at least 2, and f < L by its mask.
+                 call {merkle_traverse}
+-                // _ n i [root] 1 1 [computed root]
++                // _ L *u_end *u *leaf [root] 1 1 [computed root]
+                 pick 5 pop 1 pick 5 pop 1
+                 assert_vector error_id {Self::WRONG_MERKLE_ROOT}
+-                pop 5
+-                addi 1
++                pick 5 addi 14 place 5
++                pick 6 addi 1 place 6
+                 recurse
+ 
+             {merkle_traverse}:
+@@ -1430,7 +1435,7 @@ impl BasicSnippet for StirVerify {
+                 recurse_or_return
+         );
+ 
+-        [part_0, part_1, part_2, part_4, part_5].concat()
++        [part_0, part_1, part_2, part_4, part_5, part_6].concat()
+     }
+ }
+ 

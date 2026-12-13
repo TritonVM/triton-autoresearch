@@ -1,0 +1,541 @@
+diff --git a/specification/src/arithmetization-overview.md b/specification/src/arithmetization-overview.md
+index 31ab2b81..caf307f3 100644
+--- a/specification/src/arithmetization-overview.md
++++ b/specification/src/arithmetization-overview.md
+@@ -15,9 +15,9 @@
+ | [CascadeTable](cascade-table.md)           |               6 |                2 |              12 |
+ | [LookupTable](lookup-table.md)             |               4 |                2 |              10 |
+ | [U32Table](u32-table.md)                   |              10 |                1 |              13 |
+-| DegreeLowering (-/8/4)                     |       0/118/230 |          0/13/41 |       0/157/353 |
++| DegreeLowering (-/8/4)                     |       0/120/245 |          0/13/44 |       0/159/377 |
+ | Randomizers                                |               0 |                1 |               3 |
+-| **TOTAL**                                  | **149/267/379** |     **50/63/91** | **299/456/652** |
++| **TOTAL**                                  | **149/269/394** |     **50/63/94** | **299/458/676** |
+ <!-- auto-gen info stop table_overview -->
+ 
+ ## Constraints
+@@ -44,14 +44,14 @@ Before automatic degree lowering:
+ | [U32Table](u32-table.md)                       |        1 |           15 |          22 |         2 |         12 |
+ | [Grand Cross-Table Argument](table-linking.md) |        0 |            0 |           0 |        14 |          1 |
+ | **TOTAL**                                      |   **85** |       **79** |     **153** |    **23** |     **19** |
+-| (# nodes)                                      |    (545) |        (637) |      (6842) |     (213) |            |
++| (# nodes)                                      |    (545) |        (637) |      (6933) |     (213) |            |
+ 
+ After lowering degree to 8:
+ 
+ | table name                                     | #initial | #consistency | #transition | #terminal |
+ |:-----------------------------------------------|---------:|-------------:|------------:|----------:|
+ | [ProgramTable](program-table.md)               |        6 |            5 |          11 |         2 |
+-| [ProcessorTable](processor-table.md)           |       29 |           10 |         165 |         1 |
++| [ProcessorTable](processor-table.md)           |       29 |           10 |         167 |         1 |
+ | [OpStackTable](operational-stack-table.md)     |        3 |            1 |           5 |         0 |
+ | [RamTable](random-access-memory-table.md)      |        7 |            1 |          12 |         1 |
+ | [JumpStackTable](jump-stack-table.md)          |        6 |            0 |           6 |         0 |
+@@ -60,15 +60,15 @@ After lowering degree to 8:
+ | [LookupTable](lookup-table.md)                 |        3 |            1 |           4 |         1 |
+ | [U32Table](u32-table.md)                       |        1 |           18 |          24 |         2 |
+ | [Grand Cross-Table Argument](table-linking.md) |        0 |            0 |           0 |        14 |
+-| **TOTAL**                                      |   **85** |       **83** |     **280** |    **23** |
+-| (# nodes)                                      |    (545) |        (648) |      (7116) |     (213) |
++| **TOTAL**                                      |   **85** |       **83** |     **282** |    **23** |
++| (# nodes)                                      |    (545) |        (648) |      (7214) |     (213) |
+ 
+ After lowering degree to 4:
+ 
+ | table name                                     | #initial | #consistency | #transition | #terminal |
+ |:-----------------------------------------------|---------:|-------------:|------------:|----------:|
+ | [ProgramTable](program-table.md)               |        6 |            5 |          11 |         2 |
+-| [ProcessorTable](processor-table.md)           |       31 |           10 |         242 |         1 |
++| [ProcessorTable](processor-table.md)           |       31 |           10 |         260 |         1 |
+ | [OpStackTable](operational-stack-table.md)     |        3 |            1 |           5 |         0 |
+ | [RamTable](random-access-memory-table.md)      |        7 |            1 |          13 |         1 |
+ | [JumpStackTable](jump-stack-table.md)          |        6 |            0 |           7 |         0 |
+@@ -77,8 +77,8 @@ After lowering degree to 4:
+ | [LookupTable](lookup-table.md)                 |        3 |            1 |           4 |         1 |
+ | [U32Table](u32-table.md)                       |        1 |           26 |          34 |         2 |
+ | [Grand Cross-Table Argument](table-linking.md) |        0 |            0 |           0 |        14 |
+-| **TOTAL**                                      |   **87** |       **97** |     **404** |    **23** |
+-| (# nodes)                                      |    (549) |        (689) |      (7417) |     (213) |
++| **TOTAL**                                      |   **87** |       **97** |     **422** |    **23** |
++| (# nodes)                                      |    (549) |        (689) |      (7563) |     (213) |
+ <!-- auto-gen info stop constraints_overview -->
+ 
+ 
+@@ -90,8 +90,8 @@ In order to gauge the runtime cost for this step, the following table provides e
+ <!-- auto-gen info start tasm_air_evaluation_cost -->
+ | Type         | Processor | Op Stack |   RAM |
+ |:-------------|----------:|---------:|------:|
+-| static       |     34146 |    62955 | 25137 |
+-| dynamic      |     45771 |    70709 | 29012 |
++| static       |     34700 |    63969 | 25539 |
++| dynamic      |     46586 |    71897 | 29501 |
+ <!-- auto-gen info stop tasm_air_evaluation_cost -->
+ 
+ ## Opcode Pressure
+@@ -104,7 +104,7 @@ The table below helps answer this question at a glance.
+ <!-- auto-gen info start opcode_pressure -->
+ |        IsU32 | ShrinksStack |       HasArg |  Num Opcodes |
+ |-------------:|-------------:|-------------:|-------------:|
+-|            n |            n |            n |           12 |
++|            n |            n |            n |           13 |
+ |            n |            n |            y |           10 |
+ |            n |            y |            n |           11 |
+ |            n |            y |            y |            3 |
+diff --git a/specification/src/soundness.md b/specification/src/soundness.md
+index 8299ead8..14f28fd2 100644
+--- a/specification/src/soundness.md
++++ b/specification/src/soundness.md
+@@ -1185,7 +1185,7 @@ by the test `soundness_chapter_agrees_with_code`:
+ | `num_quotient_segments` | $k$ | Quotient segments | 4 |
+ | `air_fan_in` | | Rows per AIR constraint, hence the points $\alpha$ and $g\alpha$ | 2 |
+ | `constraint_degree` | $\mathsf{d}$ | Maximal constraint degree | 4 |
+-| `num_constraints` | $\mathsf{c}$ | AIR constraints | 611 |
++| `num_constraints` | $\mathsf{c}$ | AIR constraints | 629 |
+ | `num_cascade_clients` | | Cascade lookups per hash-table row | 16 |
+ | `max_log2_padded_height` | | Largest $\log_2 N$ the verifier accepts | 28 |
+ | `last_fri_domain_len` | $\vert D_R \vert$ | Length of the last FRI codeword | 1024 |
+diff --git a/triton-air/src/table/processor.rs b/triton-air/src/table/processor.rs
+index fb69a6cd..a9c6360f 100644
+--- a/triton-air/src/table/processor.rs
++++ b/triton-air/src/table/processor.rs
+@@ -2211,6 +2211,59 @@ fn instruction_xb_dot_step(
+     .concat()
+ }
+ 
++/// `_ b [a] ω z p [acc]` -> `_ b [a] ω (z·ω) (p + 3) [acc + f·w]`, with `f`
++/// the extension field element at RAM address `p`, in helper variables 0
++/// through 2, and `w` in helper variables 3 through 5 the solution of
++/// `w·(a - z) = b·z + 1 - b`.
++fn instruction_x_fold_step(
++    circuit_builder: &ConstraintCircuitBuilder<DualRowIndicator>,
++) -> Vec<ConstraintCircuitMonad<DualRowIndicator>> {
++    let curr_main_row =
++        |col: MainColumn| circuit_builder.input(CurrentMain(col.master_main_index()));
++    let next_main_row = |col: MainColumn| circuit_builder.input(NextMain(col.master_main_index()));
++    let constant = |c| circuit_builder.b_constant(c);
++
++    let ram_pointer = curr_main_row(MainColumn::ST3);
++    let z = curr_main_row(MainColumn::ST4);
++    let omega = curr_main_row(MainColumn::ST5);
++    let [a_0, a_1, a_2] = [MainColumn::ST6, MainColumn::ST7, MainColumn::ST8].map(curr_main_row);
++    let b = curr_main_row(MainColumn::ST9);
++    let value = [MainColumn::HV0, MainColumn::HV1, MainColumn::HV2].map(curr_main_row);
++    let weight = [MainColumn::HV3, MainColumn::HV4, MainColumn::HV5].map(curr_main_row);
++
++    let ram_read_sources = [
++        ram_pointer.clone(),
++        ram_pointer.clone() + constant(1),
++        ram_pointer.clone() + constant(2),
++    ];
++    let read_xfe_from_ram = read_from_ram_to(circuit_builder, ram_read_sources, value.clone());
++    let increment_ram_pointer = next_main_row(MainColumn::ST3) - ram_pointer - constant(3);
++    let z_becomes_z_times_omega = next_main_row(MainColumn::ST4) - z.clone() * omega;
++
++    let denominator = [a_0 - z.clone(), a_1, a_2];
++    let numerator = b.clone() * z + constant(1) - b;
++    let [w_d_0, w_d_1, w_d_2] = xx_product(weight.clone(), denominator);
++    let weight_is_quotient = vec![w_d_0 - numerator, w_d_1, w_d_2];
++
++    [
++        vec![
++            read_xfe_from_ram,
++            increment_ram_pointer,
++            z_becomes_z_times_omega,
++        ],
++        weight_is_quotient,
++        update_dotstep_accumulator(
++            circuit_builder,
++            [MainColumn::ST0, MainColumn::ST1, MainColumn::ST2],
++            xx_product(value, weight),
++        ),
++        instruction_group_step_1(circuit_builder),
++        instruction_group_no_io(circuit_builder),
++        instruction_group_op_stack_remains_except_top_n(circuit_builder, 5),
++    ]
++    .concat()
++}
++
+ #[doc(hidden)] // allows testing in different crate
+ pub fn transition_constraints_for_instruction(
+     circuit_builder: &ConstraintCircuitBuilder<DualRowIndicator>,
+@@ -2263,6 +2316,7 @@ pub fn transition_constraints_for_instruction(
+         Instruction::MerkleStepMem => instruction_merkle_step_mem(circuit_builder),
+         Instruction::XxDotStep => instruction_xx_dot_step(circuit_builder),
+         Instruction::XbDotStep => instruction_xb_dot_step(circuit_builder),
++        Instruction::XFoldStep => instruction_x_fold_step(circuit_builder),
+     }
+ }
+ 
+diff --git a/triton-isa/src/instruction.rs b/triton-isa/src/instruction.rs
+index f30e4bd2..a8674903 100644
+--- a/triton-isa/src/instruction.rs
++++ b/triton-isa/src/instruction.rs
+@@ -75,6 +75,7 @@ pub const ALL_INSTRUCTIONS: [Instruction; Instruction::COUNT] = [
+     Instruction::MerkleStepMem,
+     Instruction::XxDotStep,
+     Instruction::XbDotStep,
++    Instruction::XFoldStep,
+ ];
+ 
+ pub const ALL_INSTRUCTION_NAMES: [&str; Instruction::COUNT] = {
+@@ -298,6 +299,7 @@ pub enum AnInstruction<Dest: PartialEq + Default> {
+     MerkleStepMem,
+     XxDotStep,
+     XbDotStep,
++    XFoldStep,
+ }
+ 
+ impl<Dest: PartialEq + Default> AnInstruction<Dest> {
+@@ -350,6 +352,7 @@ impl<Dest: PartialEq + Default> AnInstruction<Dest> {
+             AnInstruction::MerkleStepMem => 44,
+             AnInstruction::XxDotStep => 80,
+             AnInstruction::XbDotStep => 88,
++            AnInstruction::XFoldStep => 96,
+         }
+     }
+ 
+@@ -401,6 +404,7 @@ impl<Dest: PartialEq + Default> AnInstruction<Dest> {
+             AnInstruction::MerkleStepMem => "merkle_step_mem",
+             AnInstruction::XxDotStep => "xx_dot_step",
+             AnInstruction::XbDotStep => "xb_dot_step",
++            AnInstruction::XFoldStep => "x_fold_step",
+         }
+     }
+ 
+@@ -480,6 +484,7 @@ impl<Dest: PartialEq + Default> AnInstruction<Dest> {
+             AnInstruction::MerkleStepMem => AnInstruction::MerkleStepMem,
+             AnInstruction::XxDotStep => AnInstruction::XxDotStep,
+             AnInstruction::XbDotStep => AnInstruction::XbDotStep,
++            AnInstruction::XFoldStep => AnInstruction::XFoldStep,
+         }
+     }
+ 
+@@ -531,6 +536,7 @@ impl<Dest: PartialEq + Default> AnInstruction<Dest> {
+             AnInstruction::MerkleStepMem => 0,
+             AnInstruction::XxDotStep => 0,
+             AnInstruction::XbDotStep => 0,
++            AnInstruction::XFoldStep => 0,
+         }
+     }
+ 
+diff --git a/triton-isa/src/parser.rs b/triton-isa/src/parser.rs
+index f05347d2..ac4a11fc 100644
+--- a/triton-isa/src/parser.rs
++++ b/triton-isa/src/parser.rs
+@@ -344,8 +344,9 @@ fn an_instruction(s: &str) -> ParseResult<'_, AnInstruction<String>> {
+     let merkle_step_mem = instruction("merkle_step_mem", AnInstruction::MerkleStepMem);
+     let xx_dot_step = instruction("xx_dot_step", AnInstruction::XxDotStep);
+     let xb_dot_step = instruction("xb_dot_step", AnInstruction::XbDotStep);
++    let x_fold_step = instruction("x_fold_step", AnInstruction::XFoldStep);
+ 
+-    let many_to_one = alt((xx_dot_step, xb_dot_step));
++    let many_to_one = alt((xx_dot_step, xb_dot_step, x_fold_step));
+ 
+     // Because of common prefixes, the following parsers are sensitive to order.
+     // Successfully parsing "assert" before trying "assert_vector" can lead to
+diff --git a/triton-vm/src/proof.rs b/triton-vm/src/proof.rs
+index a93ec2ac..93d74e6c 100644
+--- a/triton-vm/src/proof.rs
++++ b/triton-vm/src/proof.rs
+@@ -217,11 +217,11 @@ mod tests {
+ 
+         insta::assert_snapshot!(
+             Tip5::hash(&proof),
+-            @"15012299517976839306,\
+-            02081624688697383356,\
+-            15187508177984698316,\
+-            05504658156775592271,\
+-            00106011210569765056",
++            @"18041996842501004992,\
++            05798238450283084663,\
++            17592881900771717093,\
++            10910676022522048861,\
++            04917438966263647550",
+         );
+     }
+ }
+diff --git a/triton-vm/src/stark.rs b/triton-vm/src/stark.rs
+index eaf287b2..0bac694c 100644
+--- a/triton-vm/src/stark.rs
++++ b/triton-vm/src/stark.rs
+@@ -2745,6 +2745,7 @@ pub(crate) mod tests {
+     use crate::vm::tests::property_based_test_program_for_split;
+     use crate::vm::tests::property_based_test_program_for_xb_dot_step;
+     use crate::vm::tests::property_based_test_program_for_xor;
++    use crate::vm::tests::property_based_test_program_for_x_fold_step;
+     use crate::vm::tests::property_based_test_program_for_xx_dot_step;
+     use crate::vm::tests::test_program_0_lt_0;
+     use crate::vm::tests::test_program_claim_in_ram_corresponds_to_currently_running_program;
+@@ -3018,11 +3019,11 @@ pub(crate) mod tests {
+ 
+         insta::assert_snapshot!(
+             Tip5::hash(&proof),
+-            @"05814657678178195417,\
+-            06556526797277330436,\
+-            06627853026425695229,\
+-            17524962115893115554,\
+-            15263895197413032264",
++            @"06999476748439561995,\
++            05583998293189969435,\
++            04857470328480616606,\
++            10341578716070097257,\
++            16055355099893276060",
+         );
+     }
+ 
+@@ -4025,6 +4026,15 @@ pub(crate) mod tests {
+         triton_constraints_evaluate_to_zero(property_based_test_program_for_xx_dot_step())
+     }
+ 
++    #[macro_rules_attr::apply(test)]
++    fn constraints_evaluate_to_zero_on_property_based_test_program_for_x_fold_step()
++    -> ConstraintResult {
++        for _ in 0..5 {
++            triton_constraints_evaluate_to_zero(property_based_test_program_for_x_fold_step())?;
++        }
++        Ok(())
++    }
++
+     #[macro_rules_attr::apply(test)]
+     fn constraints_evaluate_to_zero_on_property_based_test_program_for_xb_dot_step()
+     -> ConstraintResult {
+@@ -4152,6 +4162,11 @@ pub(crate) mod tests {
+             .prove_and_verify();
+     }
+ 
++    #[macro_rules_attr::apply(test)]
++    fn prove_and_verify_x_fold_step() {
++        property_based_test_program_for_x_fold_step().prove_and_verify();
++    }
++
+     #[macro_rules_attr::apply(test)]
+     fn prove_and_verify_fibonacci_100() {
+         TestableProgram::new(crate::example_programs::FIBONACCI_SEQUENCE.clone())
+@@ -4459,6 +4474,13 @@ pub(crate) mod tests {
+             xx_dot_step             // _ [accumulator; 3] addr_0 addr_1
+             write_io 5              // _
+ 
++            // fold step
++            push 1 push 0 push 0 push 5 // _ b [a; 3]
++            push 1 push 2 push 600      // _ b [a; 3] omega z addr
++            push 0 push 0 push 0        // _ b [a; 3] omega z addr [accumulator; 3]
++            x_fold_step                 // _ b [a; 3] omega z' addr' [accumulator'; 3]
++            pop 5 pop 5                 // _
++
+             // extension field arithmetic
+             push 1 push 2 push 3    // _ [xfe_0; 3]
+             push 7 push 8 push 9    // _ [xfe_0; 3] [xfe_1; 3]
+@@ -4609,11 +4631,11 @@ pub(crate) mod tests {
+     fn program_hash_is_unchanged() {
+         insta::assert_snapshot!(
+             program_executing_every_instruction().program.hash(),
+-            @"16249222752446630867,\
+-              09491561388146595314,\
+-              17212103075750520093,\
+-              13456916676490887543,\
+-              03342244920869747600",
++            @"02033948357537595853,\
++              15856689562754338452,\
++              15876019200656354431,\
++              03439245848447499103,\
++              13116986907549389999",
+         );
+     }
+ 
+diff --git a/triton-vm/src/table/master_table.rs b/triton-vm/src/table/master_table.rs
+index e2ce8a7e..c7653763 100644
+--- a/triton-vm/src/table/master_table.rs
++++ b/triton-vm/src/table/master_table.rs
+@@ -3424,6 +3424,7 @@ pub(crate) mod tests {
+                 Instruction::SpongeAbsorbMem => tip5::RATE,
+                 Instruction::XbDotStep => 4,
+                 Instruction::XxDotStep => 6,
++                Instruction::XFoldStep => 3,
+                 _ => 0,
+             };
+             let ram = program
+@@ -3768,9 +3769,9 @@ pub(crate) mod tests {
+         // evaluate polynomial in pseudorandom indeterminate
+         let value = polynomial.evaluate(rng.random::<XFieldElement>());
+         let expected = xfe!([
+-            15273871912185644681_u64,
+-            11828122448468928557_u64,
+-            10350918637595545192_u64,
++            14703603967111201452_u64,
++            7961051588139018360_u64,
++            15190721003781736488_u64,
+         ]);
+         assert_eq!(
+             expected, value,
+diff --git a/triton-vm/src/table/processor.rs b/triton-vm/src/table/processor.rs
+index 78e5f42a..92a400b3 100644
+--- a/triton-vm/src/table/processor.rs
++++ b/triton-vm/src/table/processor.rs
+@@ -652,6 +652,7 @@ fn factor_for_ram_table_running_product(
+         Instruction::MerkleStepMem => ram::INSTRUCTION_TYPE_READ,
+         Instruction::XxDotStep => ram::INSTRUCTION_TYPE_READ,
+         Instruction::XbDotStep => ram::INSTRUCTION_TYPE_READ,
++        Instruction::XFoldStep => ram::INSTRUCTION_TYPE_READ,
+         _ => return None,
+     };
+     let mut accesses = vec![];
+@@ -724,6 +725,14 @@ fn factor_for_ram_table_running_product(
+                 (lhs_ptr + bfe!(2), prev_row[MainColumn::HV3.main_index()]),
+             ];
+         }
++        Instruction::XFoldStep => {
++            let ptr = prev_row[MainColumn::ST3.main_index()];
++            accesses = vec![
++                (ptr + bfe!(0), prev_row[MainColumn::HV0.main_index()]),
++                (ptr + bfe!(1), prev_row[MainColumn::HV1.main_index()]),
++                (ptr + bfe!(2), prev_row[MainColumn::HV2.main_index()]),
++            ];
++        }
+         _ => unreachable!(),
+     };
+ 
+diff --git a/triton-vm/src/vm.rs b/triton-vm/src/vm.rs
+index 28376381..0125e45c 100644
+--- a/triton-vm/src/vm.rs
++++ b/triton-vm/src/vm.rs
+@@ -352,6 +352,19 @@ impl VMState {
+                 hvs[2] = ram_read(self.op_stack[1] + bfe!(1));
+                 hvs[3] = ram_read(self.op_stack[1] + bfe!(2));
+             }
++            Instruction::XFoldStep => {
++                let ram_pointer = self.op_stack[3];
++                hvs[0] = ram_read(ram_pointer);
++                hvs[1] = ram_read(ram_pointer + bfe!(1));
++                hvs[2] = ram_read(ram_pointer + bfe!(2));
++                let weight = Self::x_fold_step_weight(
++                    xfe!([self.op_stack[6], self.op_stack[7], self.op_stack[8]]),
++                    self.op_stack[4],
++                    self.op_stack[9],
++                )
++                .unwrap_or(xfe!(0));
++                hvs[3..6].copy_from_slice(&weight.coefficients);
++            }
+             _ => (),
+         }
+ 
+@@ -428,6 +441,7 @@ impl VMState {
+             Instruction::MerkleStepMem => self.merkle_step_mem()?,
+             Instruction::XxDotStep => self.xx_dot_step()?,
+             Instruction::XbDotStep => self.xb_dot_step()?,
++            Instruction::XFoldStep => self.x_fold_step()?,
+         };
+         let op_stack_calls = self.stop_recording_op_stack_calls();
+         co_processor_calls.extend(op_stack_calls);
+@@ -1112,6 +1126,47 @@ impl VMState {
+         Ok(ram_calls)
+     }
+ 
++    /// The weight `w = (b·z + 1 - b)/(a - z)` of instruction `x_fold_step`:
++    /// `z/(a - z)` if `b` is 1, and `1/(a - z)` if `b` is 0.
++    fn x_fold_step_weight(
++        a: XFieldElement,
++        z: BFieldElement,
++        b: BFieldElement,
++    ) -> InstructionResult<XFieldElement> {
++        let denominator = a - z.lift();
++        if denominator.is_zero() {
++            return Err(InstructionError::InverseOfZero);
++        }
++        let numerator = b * z + bfe!(1) - b;
++        Ok(denominator.inverse() * numerator.lift())
++    }
++
++    /// `_ b [a] ω z p [acc]` -> `_ b [a] ω (z·ω) (p + 3) [acc + f·w]`, with `f`
++    /// the extension field element at RAM address `p` and `w` the weight of
++    /// [`Self::x_fold_step_weight`].
++    fn x_fold_step(&mut self) -> InstructionResult<Vec<CoProcessorCall>> {
++        self.start_recording_ram_calls();
++        let accumulator = self.op_stack.pop_extension_field_element()?;
++        let mut ram_pointer = self.op_stack.pop()?;
++        let z = self.op_stack.pop()?;
++        let omega = self.op_stack[0];
++        let a = xfe!([self.op_stack[1], self.op_stack[2], self.op_stack[3]]);
++        let b = self.op_stack[4];
++        let weight = Self::x_fold_step_weight(a, z, b)?;
++        let mut value = xfe!(0);
++        for i in 0..EXTENSION_DEGREE {
++            value.coefficients[i] = self.ram_read(ram_pointer);
++            ram_pointer.increment();
++        }
++        self.op_stack.push(z * omega);
++        self.op_stack.push(ram_pointer);
++        self.op_stack
++            .push_extension_field_element(accumulator + value * weight);
++        self.instruction_pointer += 1;
++        let ram_calls = self.stop_recording_ram_calls();
++        Ok(ram_calls)
++    }
++
+     pub fn to_processor_row(&self) -> Array1<BFieldElement> {
+         use ProcessorMainColumn as Col;
+         use isa::instruction::InstructionBit;
+@@ -2618,6 +2673,64 @@ pub(crate) mod tests {
+         TestableProgram::new(code)
+     }
+ 
++    pub(crate) fn property_based_test_program_for_x_fold_step() -> TestableProgram {
++        let mut rng = ThreadRng::default();
++        let n = rng.random_range(0..10);
++        let b = bfe!(rng.random_range(0..2_u64));
++        let a: XFieldElement = rng.random();
++        let omega: BFieldElement = rng.random();
++        let z_0: BFieldElement = rng.random();
++        let values = (0..n).map(|_| rng.random::<XFieldElement>()).collect_vec();
++
++        let points = (0..n).map(|i| z_0 * omega.mod_pow(i)).collect_vec();
++        let expected = values
++            .iter()
++            .zip(&points)
++            .map(|(&f, &z)| f * (b * z + bfe!(1) - b) * (a - z.lift()).inverse())
++            .sum::<XFieldElement>();
++        let z_n = z_0 * omega.mod_pow(n);
++
++        let write_values = values
++            .iter()
++            .flat_map(|v| {
++                let [c_0, c_1, c_2] = v.coefficients;
++                triton_asm!(push {c_2} push {c_1} push {c_0} pick 3 write_mem 3)
++            })
++            .collect_vec();
++        let [a_0, a_1, a_2] = a.coefficients;
++        let [e_0, e_1, e_2] = expected.coefficients;
++        let steps = (0..n).map(|_| triton_instr!(x_fold_step)).collect_vec();
++        let code = triton_program! {
++            push 0 {&write_values} pop 1
++            push {b} push {a_2} push {a_1} push {a_0} push {omega} push {z_0}
++            push 0 push 0 push 0 push 0
++            {&steps}
++            push {e_2} push {e_1} push {e_0}
++            pick 3 eq assert pick 2 eq assert eq assert
++            push {3 * n} eq assert
++            push {z_n} eq assert
++            halt
++        };
++        TestableProgram::new(code)
++    }
++
++    #[macro_rules_attr::apply(test)]
++    fn run_dont_prove_property_based_test_program_for_x_fold_step() {
++        for _ in 0..20 {
++            property_based_test_program_for_x_fold_step().run().unwrap();
++        }
++    }
++
++    #[macro_rules_attr::apply(test)]
++    fn x_fold_step_fails_if_point_equals_indeterminate() {
++        let program = triton_program!(
++            push 1 push 0 push 0 push 7 push 1 push 7 push 0 push 0 push 0 push 0
++            x_fold_step halt
++        );
++        let err = VM::run(program, PublicInput::default(), NonDeterminism::default());
++        assert!(matches!(err.unwrap_err().source, InstructionError::InverseOfZero));
++    }
++
+     /// Sanity check
+     #[macro_rules_attr::apply(test)]
+     fn run_dont_prove_property_based_test_program_for_xx_dot_step() {

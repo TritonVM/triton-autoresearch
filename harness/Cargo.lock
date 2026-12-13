@@ -106,6 +106,8 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "bfieldcodec_derive"
 version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31eeed2785c999e20b91158a336954133e24d7b90d6881f094b7662d27159cfe"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1172,7 +1174,9 @@ dependencies = [
 
 [[package]]
 name = "twenty-first"
-version = "3.2.0"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e6bddf877a3ef47b297cb8c40bcfd4f3f883f7bd01c52b6bf255f5e36dd09f2"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",
@@ -1394,3 +1398,7 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "twenty-first"
+version = "3.2.0"

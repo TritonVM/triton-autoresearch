@@ -1,0 +1,66 @@
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling triton-isa v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-isa)
+   Compiling triton-air v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-air)
+   Compiling triton-constraint-builder v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-builder)
+   Compiling triton-vm v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-vm)
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 2m 26s
+     Running `target/release/harness measure avorai-k48`
+building the harness with the prover profiler
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling triton-isa v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-isa)
+   Compiling triton-air v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-air)
+   Compiling triton-constraint-builder v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-builder)
+   Compiling triton-vm v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-vm)
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 3m 50s
+computing the base input
+proving chain[0]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+proving chain[1]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+
+thread '<unnamed>' (900641) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (900636) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900636) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900636) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900641) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900641) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900641) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900641) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900634) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread '<unnamed>' (900632) panicked at /home/alan/repos/stir-worktrees/proto/triton-vm/triton-air/src/table/processor.rs:71:18:
+Op Stack column index must be in [0, 15], not 18446744073709551615
+
+thread 'main' (707831) panicked at src/prover.rs:162:5:
+the prover failed: exit status: 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

@@ -1,0 +1,34 @@
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 1m 11s
+     Running `target/release/harness measure avorai-k48`
+building the harness with the prover profiler
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 1m 01s
+computing the base input
+proving chain[0]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+proving chain[1]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+base input 104856, j = 0, padded heights of the chain [1048576, 1048576]
+profiling the single verifier on chain[0]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with [("TVM_LDE_TRACE", "cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with [("TVM_LDE_TRACE", "no_cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/profiling/release/harness prove` with [("TVM_LDE_TRACE", "cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/profiling/release/harness prove` with [("TVM_LDE_TRACE", "no_cache")]
+| # | Date | commits (tvm/tl/tf/th) | Time, caching (s, clock Hz) | Memory, caching (GB) | Time, frugal (s, clock Hz) | Memory, frugal (GB) | Proof size (bytes) | Max rows | log2 PH | Prog | Proc | OpSt | Ram | JmpSt | Hash | Casc | Lkup | U32 |
+| ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 2026-12-13 17:09 | a393abb0 / 0f91dff7 / dfc5ae84 / a5bb34e0-dirty | 80.37 (13046 Hz) | 57.15 | 78.74 (13316 Hz) | 13.66 | 784464 | 538211 | 20 | 128760 | 524324 | 538211 | 397918 | 524324 | 284414 | 65536 | 256 | 87359 |
+appended as row 5 to /home/alan/repos/stir-worktrees/proto/triton-autoresearch/measurements/avorai-k48.md
+wrote the profiles to /home/alan/repos/stir-worktrees/proto/triton-autoresearch/profiles

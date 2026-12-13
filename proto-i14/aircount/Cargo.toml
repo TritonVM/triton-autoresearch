@@ -1,0 +1,8 @@
+[package]
+name = "aircount"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+triton-constraint-builder = { path = "../../../triton-vm/triton-constraint-builder" }
+triton-air = { path = "../../../triton-vm/triton-air" }

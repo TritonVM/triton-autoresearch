@@ -1,0 +1,274 @@
+    Updating crates.io index
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+     Locking 2 packages to latest Rust 1.97.1 compatible versions
+      Adding bfieldcodec_derive v0.7.2
+      Adding twenty-first v4.0.0
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling autocfg v1.5.1
+   Compiling smallvec v1.16.6
+   Compiling crossbeam-utils v0.8.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling crossbeam-deque v0.8.8
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling rayon-core v1.13.0
+   Compiling typenum v1.20.1
+   Compiling either v1.19.0
+   Compiling collection_literals v1.0.3
+   Compiling interpolator v0.5.0
+   Compiling siphasher v1.0.4
+   Compiling const-oid v0.10.3
+   Compiling fastrand v2.5.0
+   Compiling rand_core v0.10.1
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.3
+   Compiling getrandom v0.4.3
+   Compiling keccak v0.2.2
+   Compiling sponge-cursor v0.1.0
+   Compiling cpufeatures v0.3.1
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling chacha20 v0.10.2
+   Compiling rawpointer v0.2.1
+   Compiling phf_shared v0.13.1
+   Compiling heck v0.5.0
+   Compiling itoa v1.0.19
+   Compiling itertools v0.14.0
+   Compiling hex v0.4.3
+   Compiling lazy_static v1.5.1
+   Compiling prettyplease v0.2.37
+   Compiling find-msvc-tools v0.1.15
+   Compiling shlex v2.0.1
+   Compiling utf8parse v0.2.2
+   Compiling konst_macro_rules v0.2.19
+   Compiling hashbrown v0.17.2
+   Compiling colorchoice v1.0.5
+   Compiling anstyle-parse v1.0.0
+   Compiling phf_generator v0.13.1
+   Compiling anstyle-query v1.1.5
+   Compiling unicode-xid v0.2.6
+   Compiling anyhow v1.0.105
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling cc v1.11.3
+   Compiling anstyle v1.0.14
+   Compiling equivalent v1.0.3
+   Compiling konst v0.2.20
+   Compiling clap_lex v1.1.2
+   Compiling strsim v0.11.1
+   Compiling unicode-width v0.2.3
+   Compiling web-time v1.1.0
+   Compiling colored v3.1.1
+   Compiling nom v8.0.0
+   Compiling anstream v1.0.0
+   Compiling num-traits v0.2.19
+   Compiling matrixmultiply v0.3.11
+   Compiling hybrid-array v0.4.15
+   Compiling clap_builder v4.6.10
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling proc-macro-utils v0.10.0
+   Compiling crypto-common v0.2.2
+   Compiling rayon v1.12.0
+   Compiling const_format_proc_macros v0.2.37
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling memory-stats v1.2.0
+   Compiling digest v0.11.3
+   Compiling num-iter v0.1.46
+   Compiling manyhow-macros v0.11.4
+   Compiling sha3 v0.12.0
+   Compiling shake v0.1.0
+   Compiling rand v0.10.4
+   Compiling const_format v0.2.37
+   Compiling ndarray v0.17.2
+   Compiling indexmap v2.14.2
+   Compiling nom-language v0.1.0
+   Compiling manyhow v0.11.4
+   Compiling tikv-jemalloc-sys v0.7.1+5.3.1-0-g81034ce1f1373e37dc865038e1bc8eeecf559ce8
+   Compiling serde_derive v1.0.229
+   Compiling derive-where v1.7.0
+   Compiling thiserror-impl v2.0.21
+   Compiling derive_arbitrary v1.5.0
+   Compiling clap_derive v4.6.9
+   Compiling quote-use-macros v0.8.4
+   Compiling phf_macros v0.13.1
+   Compiling zeroize_derive v1.5.0
+   Compiling bfieldcodec_derive v0.7.2
+   Compiling strum_macros v0.27.2
+   Compiling tasm-object-derive v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-object-derive)
+   Compiling quote-use v0.8.4
+   Compiling attribute-derive-macro v0.10.5
+   Compiling arbitrary v1.5.0
+   Compiling phf v0.13.1
+   Compiling zeroize v1.9.2
+   Compiling clap v4.6.10
+   Compiling attribute-derive v0.10.5
+   Compiling strum v0.27.2
+   Compiling num-bigint v0.4.8
+   Compiling serde-big-array v0.5.1
+   Compiling get-size-derive2 v0.9.0
+   Compiling num-rational v0.4.2
+   Compiling get-size2 v0.9.0
+   Compiling num v0.4.3
+   Compiling twenty-first v4.0.0
+   Compiling triton-isa v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-isa)
+   Compiling triton-constraint-circuit v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-circuit)
+   Compiling triton-air v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-air)
+   Compiling tikv-jemallocator v0.7.0
+   Compiling triton-constraint-builder v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-builder)
+   Compiling triton-vm v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-vm)
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 3m 18s
+     Running `target/release/harness measure avorai-k48`
+building the harness with the prover profiler
+warning: patch `twenty-first v3.2.0 (/home/alan/repos/stir-worktrees/proto/twenty-first/twenty-first)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling autocfg v1.5.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling smallvec v1.16.6
+   Compiling crossbeam-epoch v0.9.21
+   Compiling serde_core v1.0.229
+   Compiling crossbeam-deque v0.8.8
+   Compiling libc v0.2.191
+   Compiling rayon-core v1.13.0
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling typenum v1.20.1
+   Compiling either v1.19.0
+   Compiling collection_literals v1.0.3
+   Compiling interpolator v0.5.0
+   Compiling siphasher v1.0.4
+   Compiling getrandom v0.4.3
+   Compiling zmij v1.0.23
+   Compiling fastrand v2.5.0
+   Compiling rand_core v0.10.1
+   Compiling memchr v2.8.3
+   Compiling const-oid v0.10.3
+   Compiling keccak v0.2.2
+   Compiling serde_json v1.0.154
+   Compiling cpufeatures v0.3.1
+   Compiling thiserror v2.0.21
+   Compiling sponge-cursor v0.1.0
+   Compiling phf_shared v0.13.1
+   Compiling chacha20 v0.10.2
+   Compiling itoa v1.0.19
+   Compiling rawpointer v0.2.1
+   Compiling heck v0.5.0
+   Compiling itertools v0.14.0
+   Compiling hex v0.4.3
+   Compiling prettyplease v0.2.37
+   Compiling lazy_static v1.5.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling shlex v2.0.1
+   Compiling utf8parse v0.2.2
+   Compiling colorchoice v1.0.5
+   Compiling unicode-xid v0.2.6
+   Compiling anstyle-query v1.1.5
+   Compiling anstyle-parse v1.0.0
+   Compiling anstyle v1.0.14
+   Compiling hashbrown v0.17.2
+   Compiling konst_macro_rules v0.2.19
+   Compiling equivalent v1.0.3
+   Compiling anyhow v1.0.105
+   Compiling phf_generator v0.13.1
+   Compiling cc v1.11.3
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling konst v0.2.20
+   Compiling web-time v1.1.0
+   Compiling clap_lex v1.1.2
+   Compiling strsim v0.11.1
+   Compiling unicode-width v0.2.3
+   Compiling anstream v1.0.0
+   Compiling colored v3.1.1
+   Compiling nom v8.0.0
+   Compiling clap_builder v4.6.10
+   Compiling num-traits v0.2.19
+   Compiling matrixmultiply v0.3.11
+   Compiling hybrid-array v0.4.15
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling proc-macro-utils v0.10.0
+   Compiling crypto-common v0.2.2
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling memory-stats v1.2.0
+   Compiling rand v0.10.4
+   Compiling rayon v1.12.0
+   Compiling num-iter v0.1.46
+   Compiling const_format_proc_macros v0.2.37
+   Compiling digest v0.11.3
+   Compiling shake v0.1.0
+   Compiling sha3 v0.12.0
+   Compiling manyhow-macros v0.11.4
+   Compiling const_format v0.2.37
+   Compiling nom-language v0.1.0
+   Compiling ndarray v0.17.2
+   Compiling indexmap v2.14.2
+   Compiling tikv-jemalloc-sys v0.7.1+5.3.1-0-g81034ce1f1373e37dc865038e1bc8eeecf559ce8
+   Compiling manyhow v0.11.4
+   Compiling serde_derive v1.0.229
+   Compiling derive-where v1.7.0
+   Compiling derive_arbitrary v1.5.0
+   Compiling thiserror-impl v2.0.21
+   Compiling clap_derive v4.6.9
+   Compiling quote-use-macros v0.8.4
+   Compiling phf_macros v0.13.1
+   Compiling zeroize_derive v1.5.0
+   Compiling arbitrary v1.5.0
+   Compiling bfieldcodec_derive v0.7.2
+   Compiling strum_macros v0.27.2
+   Compiling tasm-object-derive v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-object-derive)
+   Compiling quote-use v0.8.4
+   Compiling attribute-derive-macro v0.10.5
+   Compiling phf v0.13.1
+   Compiling clap v4.6.10
+   Compiling zeroize v1.9.2
+   Compiling attribute-derive v0.10.5
+   Compiling num-bigint v0.4.8
+   Compiling serde-big-array v0.5.1
+   Compiling strum v0.27.2
+   Compiling get-size-derive2 v0.9.0
+   Compiling num-rational v0.4.2
+   Compiling num v0.4.3
+   Compiling get-size2 v0.9.0
+   Compiling twenty-first v4.0.0
+   Compiling triton-isa v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-isa)
+   Compiling triton-constraint-circuit v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-circuit)
+   Compiling triton-air v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-air)
+   Compiling triton-constraint-builder v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-constraint-builder)
+   Compiling tikv-jemallocator v0.7.0
+   Compiling triton-vm v9.1.0 (/home/alan/repos/stir-worktrees/proto/triton-vm/triton-vm)
+   Compiling tasm-lib v9.0.0 (/home/alan/repos/stir-worktrees/proto/tasm-lib/tasm-lib)
+   Compiling harness v0.1.0 (/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness)
+    Finished `release` profile [optimized] target(s) in 8m 04s
+computing the base input
+proving chain[0]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+proving chain[1]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with []
+base input 104856, j = 0, padded heights of the chain [1048576, 1048576]
+profiling the single verifier on chain[0]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with [("TVM_LDE_TRACE", "cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/release/harness prove` with [("TVM_LDE_TRACE", "no_cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/profiling/release/harness prove` with [("TVM_LDE_TRACE", "cache")]
+running `/home/alan/repos/stir-worktrees/proto/triton-autoresearch/harness/target/profiling/release/harness prove` with [("TVM_LDE_TRACE", "no_cache")]
+| # | Date | commits (tvm/tl/tf/th) | Time, caching (s, clock Hz) | Memory, caching (GB) | Time, frugal (s, clock Hz) | Memory, frugal (GB) | Proof size (bytes) | Max rows | log2 PH | Prog | Proc | OpSt | Ram | JmpSt | Hash | Casc | Lkup | U32 |
+| ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2026-12-13 14:36 | 73e7c680 / 181b059d / dfc5ae84 / a5bb34e0-dirty | 73.51 (14264 Hz) | 57.50 | 70.51 (14872 Hz) | 13.82 | 790864 | 551418 | 20 | 116800 | 551418 | 545755 | 399836 | 551418 | 277262 | 65536 | 256 | 86412 |
+appended as row 1 to /home/alan/repos/stir-worktrees/proto/triton-autoresearch/measurements/avorai-k48.md
+wrote the profiles to /home/alan/repos/stir-worktrees/proto/triton-autoresearch/profiles

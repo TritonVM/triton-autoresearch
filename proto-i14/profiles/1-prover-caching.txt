@@ -1,0 +1,63 @@
+### proving                                    95.25s    #Reps   Share  Category           53.5 GiB
+├─trace execution                             350.54ms       1   0.37%  (gen  –  7.62%)  +750.1 MiB
+├─Fiat-Shamir: claim                            3.76µs       1   0.00%  (hash –  0.00%)      ±0 B  
+├─derive additional parameters                 44.66µs       1   0.00%                   +384.0 KiB
+├─main tables                                  43.67s        1  45.85%                    +31.2 GiB
+│ ├─create                                    507.59ms       1   0.53%  (gen  – 11.04%)    +3.3 GiB
+│ ├─pad                                         2.48s        1   2.60%  (gen  – 53.93%)   -67.8 MiB
+│ │ ├─pad original tables                      34.88ms       1   0.04%                   +192.0 KiB
+│ │ └─fill degree-lowering table                2.45s        1   2.57%                    -67.1 MiB
+│ ├─LDE                                        22.65s        1  23.77%  (LDE  – 51.54%)   +27.5 GiB
+│ │ ├─polynomial zero-initialization            1.34µs       1   0.00%                       ±0 B  
+│ │ ├─interpolation                             1.68s        1   1.76%                     +3.2 GiB
+│ │ ├─evaluation                               20.97s        1  22.01%                    +24.3 GiB
+│ │ └─memoize                                 498.00ns       1   0.00%                       ±0 B  
+│ ├─Merkle tree                                16.78s        1  17.62%                     -1.5 GiB
+│ │ ├─leafs                                    16.21s        1  17.02%                     -1.9 GiB
+│ │ │ └─hash rows                              16.21s        1  17.01%  (hash – 48.77%)    -1.9 GiB
+│ │ └─Merkle tree                             571.87ms       1   0.60%  (hash –  1.72%)  +395.5 MiB
+│ ├─Fiat-Shamir                                46.90µs       1   0.00%  (hash –  0.00%)   +64.0 KiB
+│ └─extend                                      1.26s        1   1.32%  (gen  – 27.41%)    +1.8 GiB
+│   ├─initialize master table                 327.25ms       1   0.34%                     +2.6 GiB
+│   ├─slice master table                       12.90µs       1   0.00%                       ±0 B  
+│   ├─all tables                              323.59ms       1   0.34%                    -37.3 MiB
+│   └─fill degree lowering table              609.23ms       1   0.64%                   -209.4 MiB
+├─aux tables                                   35.04s        1  36.79%                    +18.5 GiB
+│ ├─LDE                                        20.11s        1  21.11%  (LDE  – 45.78%)   +19.8 GiB
+│ │ ├─polynomial zero-initialization            2.15µs       1   0.00%                       ±0 B  
+│ │ ├─interpolation                             1.74s        1   1.83%                     +2.7 GiB
+│ │ ├─evaluation                               18.37s        1  19.28%                    +17.8 GiB
+│ │ └─memoize                                   1.69µs       1   0.00%                       ±0 B  
+│ ├─Merkle tree                                14.93s        1  15.68%                     -1.3 GiB
+│ │ ├─leafs                                    14.37s        1  15.09%                     -1.1 GiB
+│ │ │ └─hash rows                              14.37s        1  15.09%  (hash – 43.25%)    -1.1 GiB
+│ │ └─Merkle tree                             558.49ms       1   0.59%  (hash –  1.68%)  +643.1 MiB
+│ └─Fiat-Shamir                                51.33µs       1   0.00%  (hash –  0.00%)      ±0 B  
+├─quotient calculation (cached)                 8.57s        1   9.00%  (CC   – 89.60%)   -79.2 MiB
+│ ├─zerofier inverse                          146.03ms       1   0.15%                     +1.2 MiB
+│ └─evaluate AIR, compute quotient codeword     8.41s        1   8.83%                    -91.3 MiB
+├─interpolate quotient segments               331.10ms       1   0.35%  (LDE  –  0.75%)   +97.1 MiB
+├─randomize quotient segments                   1.56s        1   1.63%                     +0.1 GiB
+├─hash rows of randomized quotient segments   932.33ms       1   0.98%  (hash –  2.81%)  +322.2 MiB
+├─Merkle tree                                 589.99ms       1   0.62%  (hash –  1.78%)  +642.6 MiB
+├─out-of-domain rows                          675.33ms       1   0.71%                    +81.6 MiB
+├─Fiat-Shamir                                  44.68µs       1   0.00%  (hash –  0.00%)      ±0 B  
+├─linear combination                            1.51s        1   1.59%                   +483.3 MiB
+│ ├─main                                      324.44ms       1   0.34%  (CC   –  3.39%)    -3.1 MiB
+│ ├─aux                                       317.35ms       1   0.33%  (CC   –  3.32%)   +14.5 MiB
+│ ├─quotient                                   20.69ms       1   0.02%  (CC   –  0.22%)    +4.0 KiB
+│ └─evaluate                                  847.98ms       1   0.89%  (LDE  –  1.93%)  +472.8 MiB
+├─DEEP                                        352.71ms       1   0.37%                   +194.2 MiB
+│ ├─out-of-domain values                       19.73ms       1   0.02%                       ±0 B  
+│ └─sum                                       332.87ms       1   0.35%  (CC   –  3.48%)  +194.2 MiB
+├─low-degree test                               1.65s        1   1.74%                   +635.5 MiB
+│ ├─initialize                                761.95ms       1   0.80%                   +392.1 MiB
+│ ├─full rounds                               889.12ms       4   0.93%                    +60.9 MiB
+│ └─final round                               144.23µs       1   0.00%                       ±0 B  
+└─open trace leafs                              4.61ms       1   0.00%                   +664.0 KiB
+
+### Categories
+LDE     43.94s  46.13%
+hash    33.23s  34.89%
+CC       9.57s  10.04%
+gen      4.60s   4.83%
