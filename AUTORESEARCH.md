@@ -562,6 +562,7 @@ allowance names it in its commit message.
 | A1 | Smaller instruction set, after a better recursive verifier exists | Existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | Only instructions that satisfy the two conditions of allowance A1 in section [Immutable Parameters](#3-immutable-parameters) | 2026-11-25 |
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
+| A4 | The removal of a noticeable disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -581,6 +582,39 @@ hold after it.
 
 The comparison report of the change states how each condition was checked,
 and the change of every metric.
+
+*Allowance A4.* The VM and the AIR *disagree* on an execution if one of the
+following holds.
+
+1. **Soundness error.** The verifier accepts a proof of a claim that the VM
+   does not produce: the program, input and output of the claim are not those
+   of a run of the VM, or the VM crashes on that program and input.
+2. **Completeness error.** The VM produces a claim, but the honest prover
+   cannot produce a proof of it that the verifier accepts.
+
+A disagreement is *noticeable* if it occurs with a probability above the
+error that the protocol already permits. For a soundness error, some prover
+makes the verifier accept a proof of such a claim with probability greater
+than $2^{-\lambda}$, where $\lambda$ is the predecessor's proven security
+level in the chapter
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md).
+For a completeness error, the honest prover fails on such a claim with
+probability greater than the predecessor's completeness error
+$\varepsilon_\mathsf{C}$ in the chapter
+[Completeness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/completeness.md).
+A disagreement that is not noticeable is *negligible*.
+
+A change *removes* a disagreement if the VM and the AIR agree on every
+execution of that kind after the change. Removing a noticeable disagreement
+takes precedence over every metric: a change that removes one passes rule 2
+of section [Performance](#2-performance) whatever it costs. Removing a
+negligible disagreement does not qualify for the allowance. The
+specification of the change states the probability of each disagreement it
+removes. The change must not
+contain anything else, so that the comparison report can attribute every
+degradation to the removal. If the VM is changed rather than the AIR, the
+semantics change only on executions on which the predecessor's VM and AIR
+disagree; the specification of the change names them.
 
 ## 3. Immutable Parameters
 
@@ -718,6 +752,7 @@ information. The agent updates the status whenever it changes.
 | I13 | New instructions for the inner loops of the recursive verifier, such as FRI folding or the DEEP update | agent | | proposed | Allowance A1 permits deleting the instructions they make obsolete |
 | I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | | proposed | Targets the RAM and Processor tables of the recursive verifier. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
 | I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
+| I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | passed | Allowance A4 covers the cost of the fixes |
 
 ## 5. Documentation
 
@@ -811,6 +846,7 @@ to its column Idea. The maintainers may edit it; an agent does not.
 | Date | Idea | Report | Time, caching | Time, frugal | Memory, caching | Memory, frugal | Max rows |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | 2026-12-09 | I2 | [report](reports/2026-12-09-stir.md) | 0.00 % | 0.84 % | 1.43 % | 0.60 % | -2.78 % |
+| 2026-12-11 | I16 | [report](reports/2026-12-11-audit-fixes.md) | 0.76 % | 0.29 % | -0.13 % | -0.30 % | -0.19 % |
 
 ## 8. Rejected Ideas
 
