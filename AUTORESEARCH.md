@@ -465,7 +465,10 @@ comparable and states whose measurements decide.
    `-C target-cpu=native` is not used, so that the numbers reflect the build
    that users of the crate get.
 3. **Same harness.** Both sides are measured with the same commit of the
-   harness.
+   harness. If the change alters the interface of tasm-lib's `StarkVerify`,
+   that commit may build the two sides with different features, each
+   selecting how the verifier is called, as `harness/README.md` describes;
+   the report names the features of each side.
 4. **A/A check.** The time and memory metrics of the predecessor are measured
    twice, once before and once after the candidate. Let $x_1$ and $x_2$ be the
    two measurements of one metric, and $\tau$ its noise margin from section
@@ -558,6 +561,7 @@ allowance names it in its commit message.
 | :--- | :--- | :--- | :--- | :--- |
 | A1 | Smaller instruction set, after a better recursive verifier exists | Existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | Only instructions that satisfy the two conditions of allowance A1 in section [Immutable Parameters](#3-immutable-parameters) | 2026-11-25 |
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
+| A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -700,7 +704,7 @@ information. The agent updates the status whenever it changes.
 | ID | Idea | Source | Specification | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | I1 | Grinding before the FRI queries | [ethSTARK, §3.11.3 and Theorem 6](https://eprint.iacr.org/2021/582) | [specs/grinding.md](specs/grinding.md) | proposed | $z = 20$, $t = 80 \to 70$ |
-| I2 | STIR as the/a low-degree test | `triton-vm` commit `553da899`, "feat!: Add STIR as an alternative low-degree test" ([STIR paper](https://eprint.iacr.org/2024/390)) | | proposed | Jan Ferdinand Sauer's implementation was never merged because other work took priority. The change rebases it onto `master` and brings it into a mergeable state; it does not reimplement STIR |
+| I2 | STIR as the/a low-degree test | `triton-vm` commit `553da899`, "feat!: Add STIR as an alternative low-degree test" ([STIR paper](https://eprint.iacr.org/2024/390)) | [specs/stir.md](specs/stir.md) | passed | Jan Ferdinand Sauer's implementation was never merged because other work took priority. The change rebases it onto `master` and brings it into a mergeable state; it does not reimplement STIR |
 | I3 | BEEP: DEEP with $m$ out-of-domain samples instead of one | `ideas/beep.pdf`; [Bloemen–Garreta, ePrint 2026/2930](https://eprint.iacr.org/2026/2930) | | proposed | The abstract says $m = 2$ to 5 suffices in practice. Soundness needs only list decodability, not mutual correlated agreement |
 | I4 | Polygero: batch words with random low-degree polynomial challenges instead of a random linear combination | `ideas/polygero.pdf`; [Frigo–shelat, ePrint 2026/2481](https://eprint.iacr.org/2026/2481) | | proposed | Claims a proximity gap beyond the limits of scalar batching. Related: `ideas/affine-combiners.pdf`, [Chiesa et al., ePrint 2026/2863](https://eprint.iacr.org/2026/2863), affine combiners. BEEP (I3) also has an affine variant |
 | I5 | TIP-0010, Univariate Relativity: give the VM black-box access to polynomial commitments, so that programs can verify polynomial IOPs such as PLONK | `triton-vm:tips/tip-0010/tip-0010.md` | | proposed | TIP status: draft, created 2025-12-13 |
@@ -806,8 +810,7 @@ to its column Idea. The maintainers may edit it; an agent does not.
 
 | Date | Idea | Report | Time, caching | Time, frugal | Memory, caching | Memory, frugal | Max rows |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-
-No entries yet.
+| 2026-12-09 | I2 | [report](reports/2026-12-09-stir.md) | 0.00 % | 0.84 % | 1.43 % | 0.60 % | -2.78 % |
 
 ## 8. Rejected Ideas
 

@@ -72,6 +72,22 @@ number of its row. Git ignores this directory.
 - `<row>-prover-caching.txt` and `<row>-prover-frugal.txt`: for every routine
   of the prover, the time it takes on that prover path.
 
+### The feature `proof-hints`
+
+A `StarkVerify` that verifies STIR takes the argument `*proof_hints` and reads
+the proof hints from memory at that address. Build the harness with
+
+```sh
+cargo run --release --features proof-hints -- measure <machine alias>
+```
+
+for such a `StarkVerify`, and without the feature for one with the arguments
+`*claim *proof` only. With the feature, the verifiers pass the address of
+each proof's hints, and the nondeterminism writes the hints there; module
+`programs` gives the addresses. The profiling binary is built with the same
+feature. The table does not record the feature, so the report of a
+comparison names it for each side.
+
 ## Compare
 
 Check out the predecessor in every repository, measure it, check out the

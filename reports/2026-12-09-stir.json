@@ -1,0 +1,61 @@
+{
+  "name": "stir",
+  "date": "2026-12-09",
+  "machine": "avorai",
+  "rows": [
+    8,
+    9,
+    10
+  ],
+  "metrics": [
+    {
+      "metric": "TimeCaching",
+      "predecessor_1": 69.01,
+      "predecessor_2": 68.67,
+      "predecessor": 68.84,
+      "candidate": 68.84,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MemoryCaching",
+      "predecessor_1": 55.94,
+      "predecessor_2": 55.93,
+      "predecessor": 55.94,
+      "candidate": 55.14,
+      "classification": "improves"
+    },
+    {
+      "metric": "TimeFrugal",
+      "predecessor_1": 66.68,
+      "predecessor_2": 66.21,
+      "predecessor": 66.44,
+      "candidate": 65.88,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MemoryFrugal",
+      "predecessor_1": 13.4,
+      "predecessor_2": 13.44,
+      "predecessor": 13.42,
+      "candidate": 13.34,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MaxRowCount",
+      "predecessor_1": 618978,
+      "predecessor_2": 618978,
+      "predecessor": 618978,
+      "candidate": 636186,
+      "classification": "degrades"
+    },
+    {
+      "metric": "ProofSize",
+      "predecessor_1": 1115720,
+      "predecessor_2": 1115720,
+      "predecessor": 1115720,
+      "candidate": 767984,
+      "classification": "improves"
+    }
+  ],
+  "improves_performance": false
+}
