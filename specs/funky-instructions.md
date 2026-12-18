@@ -183,12 +183,20 @@ Rounds 2 and 4 are rewritten; no other round changes.
 - **Round 4** assumes its factor. Each of the three batched families is a
   parametrized curve instead of an affine family, of degree
   $\mathsf{n}_\mathsf{main} + \mathsf{n}_\mathsf{aux} - 1$ in $\mu$, $k$ in
-  $\nu$, and 3 in $\gamma$. No cited result covers curves: a bound on an
-  affine family says that few of its coefficient vectors are bad, and a curve
-  is a set of $\vert \mathbb{E} \vert$ of those vectors. The chapter states an
-  assumption, in the section *Proven Regime* and again among the bullets of
-  *Conjectured Regime*: for a curve of degree $d$, mutual correlated agreement
-  fails for at most $d$ times as many challenges as for a line. Under it,
+  $\nu$, and 3 in $\gamma$. The results the chapter cites for affine families
+  do not cover curves: a bound on an affine family says that few of its
+  coefficient vectors are bad, and a curve is a set of
+  $\vert \mathbb{E} \vert$ of those vectors.
+  [BCIKS20, Theorem 1.5](https://eprint.iacr.org/2020/654) does prove
+  correlated agreement for a curve of degree $d_\mathsf{c}$, with failure
+  probability $d_\mathsf{c}$ times the one it proves for a line, but for plain
+  rather than mutual correlated agreement, for words rather than tuples, and
+  relative to its own line bound rather than the smaller one of
+  Dao–Kominers–Thaler that the chapter uses. The chapter therefore still
+  states an assumption, in the section *Proven Regime* and again among the
+  bullets of *Conjectured Regime*: for a curve of degree $d_\mathsf{c}$,
+  mutual correlated agreement fails with probability at most
+  $d_\mathsf{c} \varepsilon_\mathsf{fw}$. Under it,
   $\varepsilon_{\mu\nu\gamma} = 484 \, \varepsilon_\mathsf{fw}$, against
   $2 \, \varepsilon_\mathsf{fw}$ for the predecessor. The predecessor's
   analysis needs two applications of mutual correlated agreement, because it
@@ -258,6 +266,53 @@ chapter uses nothing else about the weights, and the chapter now says so.
 
 The constants of the chapter, $h$, $t$, $k$, $e$ and $f$, do not change.
 
+## Verification
+
+The seven steps of section *Soundness* of `AUTORESEARCH.md` were carried out
+as follows.
+
+1. The test `soundness_chapter_agrees_with_code` passes. It gained three
+   constants, `num_main_columns`, `num_aux_columns` and
+   `num_deep_codeword_components`, which the new error terms need.
+2. `cargo test --workspace` passes in both repositories: 575 tests in
+   triton-vm, 798 in tasm-lib, with `clippy -D warnings` and
+   `cargo fmt --check` clean in both.
+3. An agent that did not write the change audited the AIR with
+   `audit-air-soundness.md` and found no unconstrained prover freedom, which
+   it confirmed by perturbing one processor cell at a time against the
+   un-lowered transition constraints. It found four defects in the proofs,
+   all repaired: the claim that only the current instruction's constraints
+   read a helper variable of its row is false, and the don't-care argument
+   needs the per-row `ci` selectors instead; `b_horner3` can be the
+   instruction of row 0; and neither proof cited the groups `step_1` and
+   `no_io`. It also found that nothing checked the accumulator's value, so
+   both instructions now have a `transition_constraints_for_instruction_*`
+   test, as every other non-trivial instruction does.
+4. The test `test_verify_and_report_basic_features` compares the sponge state
+   at the end of the tasm verifier's transcript with the Rust verifier's,
+   through `verify_sponge_equivalence`. The negative tests of both verifiers
+   pass: `fail_on_too_big_log2_padded_height` and
+   `fail_on_too_small_log2_padded_height` on the tasm side, together with
+   `verify_bad_auth_path_crashes_vm` and `verify_bad_row_list_length`.
+5. A cold reader of the chapters found that
+   [BCIKS20, Theorem 1.5](https://eprint.iacr.org/2020/654) proves the curve
+   case, which the chapter had said no result covers; the section *Soundness*
+   above states what the theorem leaves open. It also found two of the
+   predecessor's numbers wrong, both corrected against the chapter's own
+   optimizer: replacing $\theta^3$ by $\theta^5$ costs 0.03 and 0.01 bits,
+   not 4.2 and 4.5, and the optimal $\eta$ at $N = 2^{21}$ is $2^{-20.84}$,
+   not $2^{-23}$.
+6. A code reader compared the map of section *Verifier Checks* with
+   `Verifier::verify` in full and found no check that the chapter assumes but
+   the code lacks, and no error return that the map lacks; all 16 variants of
+   `VerificationError` appear in it. Four inaccuracies in its prose were
+   repaired. The change adds and removes no error return: neither
+   `powers_of` nor `sample_scalars` is fallible.
+7. Every constant of the chapter *Zero-Knowledge* has the value the code
+   uses: $e = 3$, $f = 2$, $k = 4$, $h = t + kef + 1$, and the STIR folding
+   factor $\mathsf{k} = 8$. None of them depends on how the weights are
+   sampled.
+
 ## Where the Source Did Not Match Triton VM
 
 - **The instruction set.** The note proposes `shift_divine`,
@@ -304,11 +359,10 @@ of `AUTORESEARCH.md` replaces them.
 - **The proof size falls** slightly, from 764,744 to 760,168 bytes. The
   smaller padded height shortens the authentication paths; the number of
   queries does not change.
-- **The column counts and the constraint count rise.** After the change the
-  main table has 384 columns, the auxiliary table 94, and the AIR 620
-  constraints, against 613 constraints before. The Horner constraints are of
-  high degree, so the build adds degree-lowering columns for them. Against the
-  halved padded height this costs little, but it is why the prover times do
-  not fall by the full factor two. The comparison report of section
-  *Measurement Procedure* of `AUTORESEARCH.md` gives the predecessor's column
-  counts.
+- **The column counts and the constraint count rise**, from 380 main and 91
+  auxiliary columns to 384 and 94, and the constraint count from 613 to 620.
+  The chapter *Arithmetization Overview* of the specification, which the test
+  `update_arithmetization_overview` regenerates, gives both. The Horner
+  constraints are of high degree, so the build adds degree-lowering columns
+  for them. Against the halved padded height this costs little, but it is why
+  the prover times do not fall by the full factor two.
