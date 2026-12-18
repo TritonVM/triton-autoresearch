@@ -563,6 +563,7 @@ allowance names it in its commit message.
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
 | A4 | The removal of a noticeable disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
+| A5 | Batching weights that the verifier derives from one sampled indeterminate per family, instead of sampling one weight per batched object, as defined below | A change preserves soundness only if both security levels are at least as large as at the predecessor ([Soundness](#1-soundness)) | The conjectured security level at $N = 2^{28}$ by at most 1.5 bits, and only by the loss that univariate batching causes, as the comparison report shows; the proven security level not at all | 2026-12-18, by the driver, in the fork |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -615,6 +616,21 @@ contain anything else, so that the comparison report can attribute every
 degradation to the removal. If the VM is changed rather than the AIR, the
 semantics change only on executions on which the predecessor's VM and AIR
 disagree; the specification of the change names them.
+
+*Allowance A5.* A change *batches univariately* in a round of the chapter
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md)
+if, in that round, the verifier samples one indeterminate per batched family
+and the weight of the $i$-th object of a family is the $i$-th power of its
+indeterminate. Sampling one weight per object, as the predecessor does, makes
+each family affine, and the round's error is proportional to the number of
+weights that let a false statement pass. Under univariate batching each family
+is instead a parametrized curve, whose degree is one less than the number of
+objects in it, and that number of weights grows by the degree. The allowance
+permits the resulting loss of the conjectured security level, within the limit
+above, and no other loss. The comparison report states both security levels before and
+after the change, at every trace length of the chapter's results table, and
+the sum of the degrees of the curves of each round that the change batches
+univariately.
 
 ## 3. Immutable Parameters
 
