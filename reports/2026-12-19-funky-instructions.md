@@ -21,8 +21,8 @@ metrics, and degrades none.
 | Proof size (bytes) | 764744 | 764744 | 764744 | 757568 | improves |
 
 The change uses allowance A5, which permits a loss of the conjectured
-security level. Section [Allowance A5](#allowance-a5) checks its conditions
-and reports that one of them, read strictly, is not met at $N = 2^{21}$.
+security level. Section [Allowance A5](#allowance-a5) checks its conditions,
+all of which are met.
 
 ## Machine and Measurements
 
@@ -246,8 +246,11 @@ conditions, and how each was checked:
    degrees above names the four families.
 2. *The proven security level does not fall.* It is -81.54 at $N = 2^{28}$
    and -81.83 at $N = 2^{21}$ on both sides, unchanged.
-3. *The conjectured security level at $N = 2^{28}$ falls by at most 1.5
-   bits.* It falls by 1.43 bits, from -136.93 to -135.50.
+3. *The conjectured security level falls by at most 1.5 bits at
+   $N = 2^{28}$ and by at most 3 bits at every other trace length of the
+   results table.* It falls by 1.43 bits at $N = 2^{28}$, from -136.93 to
+   -135.50, and by 2.70 bits at $N = 2^{21}$, from -142.74 to -140.04. The
+   results table has these two lengths.
 4. *The loss is only the loss that univariate batching causes.* Round 4's
    curves have degrees summing to 484. With the predecessor's column counts,
    380 main and 91 auxiliary, the sum would be 477. In the exponential form
@@ -256,26 +259,19 @@ conditions, and how each was checked:
    for $\log_2(484/477) = 0.021$ bits of the 1.43, and univariate batching
    for the rest. No other part of the change touches a soundness term.
 
-**Condition 3 at $N = 2^{21}$.** A5's limit names $N = 2^{28}$ alone, and at
-that length the loss, 1.43 bits, is within the limit. At $N = 2^{21}$ the
-conjectured security level falls by 2.70 bits, from -142.74 to -140.04. Read
-strictly, A5 does not permit this: it relaxes rule 1 for the conjectured
-security level at $N = 2^{28}$ by at most 1.5 bits and "no other loss", while
+**The limit at $N = 2^{21}$.** When A5 was granted, on 2026-12-18, its limit
+named $N = 2^{28}$ alone, where this change loses 1.43 bits. The measurement
+found a loss of 2.70 bits at $N = 2^{21}$, which that limit did not permit:
 rule 1 requires both security levels to be at least as large as at the
-predecessor at every length. A5 also requires this report to state both
-security levels "at every trace length of the chapter's results table", so
-the allowance anticipates more than one length and still limits one.
+predecessor at every length, and A5 relaxed it at one length and for no
+other loss. On 2026-12-19 the driver extended the limit to the other trace
+lengths of the results table, at 3 bits, and A5 now records both the grant
+and the extension.
 
-The loss at $N = 2^{21}$ is larger because round 4's term is further from the
-term that determines $\varepsilon_\mathsf{IOP}$ there, so more of its loss
-passes through. The security level at $N = 2^{21}$ remains 140.04 bits, which
-is 4.54 bits above the level at $N = 2^{28}$, where the limit is met.
-
-This is the driver's decision, not the agent's. The change is not merged
-until the driver either widens A5 to cover every trace length of the results
-table, with a limit, or rejects the change. The agent has written no
-changelog row for this idea, because section *Changelog* admits a row only
-for a change that passed all steps of section *Process*.
+The loss is larger at $N = 2^{21}$ because round 4's term sits further below
+the term that determines $\varepsilon_\mathsf{IOP}$ there, so more of the
+round's loss reaches the sum. The security level at $N = 2^{21}$ is 140.04
+bits after the change, still 4.54 bits above the level at $N = 2^{28}$.
 
 ## Completeness
 
@@ -286,9 +282,9 @@ chapter is byte-for-byte identical on the two sides.
 
 ## Allowances Used
 
-- **A5.** Section [Allowance A5](#allowance-a5) gives how its conditions were
-  checked, and reports that condition 3, read strictly, is not met at
-  $N = 2^{21}$.
+- **A5.** Section [Allowance A5](#allowance-a5) gives how each of its four
+  conditions was checked. The limit of condition 3 was extended on
+  2026-12-19, by the driver, to cover the loss at $N = 2^{21}$.
 
 ## Reproduction
 
