@@ -299,12 +299,18 @@ chapter is byte-for-byte identical on the two sides.
   `275c5895` repairs what two audits found, in the specification and in the
   code that computes the soundness numbers; `5cd74e5a` changes the
   specification alone.
+- The branches have since moved past what was measured, to triton-vm
+  `1a83ecaa` and tasm-lib `4ebb4e27`. Neither commit changes a measured
+  quantity: `1a83ecaa` drops the sensitivity table of the chapter on
+  soundness and the form of the conjecture that only that table used, and
+  `4ebb4e27` is the patch named in the next bullet. The numbers of this
+  report are those of `5cd74e5a` and `4107ca99`.
 - tasm-lib `4107ca99` patches `triton-vm` to the path
   `../triton-vm/triton-vm`, because the branch `autoresearch-i14` of
   triton-vm was not yet pushed when the suite had to run. The harness patches
   `triton-vm`, `tasm-lib` and `twenty-first` to the checkouts next to it in
-  any case, so both sides were built from the checkouts named above. Before
-  the pull request, the patch must name the branch.
+  any case, so both sides were built from the checkouts named above. The
+  patch names the branch as of tasm-lib `4ebb4e27`.
 - Commands, from `harness/`: `cargo run --release --features proof-hints --
   measure avorai-k48` for the predecessor, the candidate and the predecessor
   again, then `cargo run --release -- compare funky-instructions avorai-k48
