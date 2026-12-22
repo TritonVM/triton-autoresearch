@@ -259,10 +259,19 @@ rounds.
 
 **The meaning of an obligation beyond unique decoding.** In the proven regime, the
 radius exceeds the unique-decoding radius. The extractor then yields, for each
-obligation, one tuple of polynomials within the radius that agrees with all values.
-Other tuples within the radius may exist. An obligation determines a single tuple
-only if its points are sampled after its root is fixed, as the out-of-domain
-point of round 3 is. The program that writes an obligation is responsible for this.
+obligation, one polynomial within the radius that takes all prescribed values.
+Other polynomials within the radius may exist. An obligation determines a single
+polynomial only if its points are sampled after its root is fixed, as the
+out-of-domain point of round 3 is.
+
+The proof system does not require this. A program may take the points of an
+obligation from any source: its own Fiat-Shamir sponge, its input, or
+`NonDeterminism`. This keeps the instruction usable for constructions this
+specification does not foresee, and it lets a program write obligations that
+determine no single polynomial. Whether a construction that uses obligations is
+sound is a question about that construction, and its author must answer it. The
+proof guarantees only what the obligation states: some polynomial within the
+radius of the committed function takes the prescribed values.
 
 ## Zero-Knowledge
 
