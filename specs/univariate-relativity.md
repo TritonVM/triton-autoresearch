@@ -1,4 +1,4 @@
-# Univariate Relativity: Claims About Committed Codewords
+# Univariate Relativity: Obligations About Committed Codewords
 
 *Draft of 2026-12-22, second revision, after the driver's decisions of the same
 day.* Sections [Soundness](#soundness) and [Zero-Knowledge](#zero-knowledge)
@@ -11,10 +11,13 @@ are sketches. Section [Open Items](#open-items) lists what is not settled.
   `AUTORESEARCH.md` records it.
 
 The TIP describes a mechanism and two applications. In the mechanism, a program
-writes *claims* about committed polynomials to an output stream, and the
-low-degree test of the proof of that program certifies them. In the
+writes statements about committed polynomials to an output stream, and the
+low-degree test of the proof of that program certifies them. The TIP calls these
+statements claims. This specification calls them *evaluation obligations*,
+since in Triton VM a claim is the statement of a whole proof: the version of the
+proof system, the program, the input and the output. In the
 applications, the recursive verifier hands its cryptographic work to such
-claims, and the evaluation of the AIR is proven by a separate polynomial IOP.
+obligations, and the evaluation of the AIR is proven by a separate polynomial IOP.
 This specification states the mechanism. Section
 [Applications](#applications) explains why the first application cannot work in
 a chain of recursive proofs, which is the workload of `AUTORESEARCH.md`, and
@@ -24,11 +27,12 @@ why neither application is part of this change.
 
 The driver decided the following on 2026-12-22.
 
-1. Claims are written with a dedicated instruction, `write_pcs`.
-2. A claim gives one list of values per committed codeword, one value for each
-   of the claim's points.
-3. Each claim's codewords go through a STIR round of their own before they are
-   batched with the DEEP word. Claims can therefore live on any domain.
+1. Evaluation obligations are written with a dedicated instruction, `write_pcs`.
+2. An evaluation obligation gives one list of values per committed codeword, one
+   value for each of its points.
+3. The codewords of each evaluation obligation go through a STIR round of their
+   own before they are batched with the DEEP word. Evaluation obligations can
+   therefore be about tables on any domain.
 4. The change is the mechanism alone. A new allowance, proposed in section
    [Allowance](#allowance), covers its cost.
 
@@ -53,7 +57,7 @@ Symbols that this specification introduces are defined where they first occur.
 
 ## The Change
 
-### Relative Claims
+### Obligations
 
 A *committed table* consists of a domain $L = o \cdot \langle \omega_L \rangle$,
 a coset of a subgroup of $\mathbb{F}^\times$ of order a power of 2; a matrix with
@@ -64,7 +68,15 @@ coefficients in base-field representation. This is how Triton VM commits its
 main, auxiliary and quotient tables today, with $L = D$. Column $c$, read as a
 function $L \to \mathbb{E}$, is a *codeword* $u_c$.
 
-A *relative claim* is a tuple
+An *obligation* is a statement about a committed table that a low-degree test
+still has to decide: that each codeword of the table is close to the evaluation
+of a polynomial of degree less than a bound $d$. An *evaluation obligation*
+states in addition that these polynomials take prescribed values at prescribed
+points. Every proof of Triton VM ends round 4 with an obligation, that the
+batched DEEP word $y$ is close to the code, and STIR decides it in the same
+proof. This specification adds evaluation obligations that a program writes.
+
+An evaluation obligation is a tuple
 
 $$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, \mathsf{field}, w, d, (x_i)_{i < m}, (v_{c,i})_{c < w,\, i < m}\bigr) , $$
 
@@ -81,15 +93,15 @@ The bound $d \leqslant |L|/2$ is the TIP's.
 
 `write_pcs` $n$, for $n \in \{1, \ldots, 5\}$, behaves like `write_io` $n$ on the
 stack: it writes $\mathtt{st0}, \ldots, \mathtt{st}(n{-}1)$ to a stream and
-removes them from the stack. Its stream is the *claim stream*, separate from
+removes them from the stack. Its stream is the *obligation stream*, separate from
 standard output. The opcode is new, and its bits follow the opcode encoding for
 an instruction with an argument that shrinks the stack. No existing instruction
 changes.
 
-The struct `Claim` gets a new field `relative_claims`, a list of relative
-claims. The claim stream of the run must equal the encoding of this list with
+The struct `Claim` gets a new field `obligations`, a list of evaluation
+obligations. The obligation stream of the run must equal the encoding of this list with
 `BFieldCodec`. The Processor Table gets one auxiliary column,
-`ClaimStreamEvalArg`, an evaluation argument with a new challenge, built like
+`ObligationStreamEvalArg`, an evaluation argument with a new challenge, built like
 `OutputTableEvalArg`: it starts at the default initial value, absorbs the
 written elements on every `write_pcs` row, stays unchanged on every other row,
 and its terminal constraint compares it with the evaluation of the encoded list.
@@ -97,20 +109,20 @@ and its terminal constraint compares it with the evaluation of the encoded list.
 
 A program that never executes `write_pcs` has an empty list.
 
-### The Proof of a Program That Emits Claims
+### The Proof of a Program That Writes Obligations
 
-Let $\mathsf{C}^{(1)}, \ldots, \mathsf{C}^{(L)}$ be the claim's relative
-claims, and group them by domain: claims with the same offset and the same
+Let $\mathsf{C}^{(1)}, \ldots, \mathsf{C}^{(L)}$ be the evaluation
+obligations of the claim, and group them by domain: obligations with the same offset and the same
 domain length form one *group*. Rounds 1 to 4 of the chapter Soundness stay as
-they are. Between round 4 and STIR, the IOP gets one *claim round* for each
-group, in the order in which the group's first claim appears. The claim round of
+they are. Between round 4 and STIR, the IOP gets one *obligation round* for each
+group, in the order in which the group's first obligation appears. The obligation round of
 a group with domain $L$ works as follows.
 
-1. **Quotients.** For each claim $\mathsf{C}$ of the group and each codeword
+1. **Quotients.** For each obligation $\mathsf{C}$ of the group and each codeword
    $c$ of it, the word $\mathrm{Quotient}(u_c, \{x_i\}, v_{c,\cdot})$ on $L$ has
-   degree less than $d - m$ if the claim holds. The verifier samples
+   degree less than $d - m$ if the obligation holds. The verifier samples
    $\theta \in \mathbb{E}$, and $f$ is the sum of these words with the powers of
-   $\theta$ as weights, in the order of claims and then codewords. Words whose
+   $\theta$ as weights, in the order of obligations and then codewords. Words whose
    degree bounds differ are first brought to the largest one with
    $\mathrm{DegCor}$.
 2. **Folding.** The verifier samples $z \in \mathbb{E}$. The prover commits to
@@ -119,9 +131,9 @@ a group with domain $L$ works as follows.
 3. **Out-of-domain values.** The verifier samples $\mathsf{s}$ points of
    $\mathbb{E}$. The prover sends the values of $g$ at them.
 4. **Queries.** The verifier samples $t_L$ points of $L^\mathsf{k}$. At each
-   point $q$, it opens the $\mathsf{k}$ rows of every claim's table at the
+   point $q$, it opens the $\mathsf{k}$ rows of every obligation's table at the
    points $w \in L$ with $w^\mathsf{k} = q$, authenticates them against the
-   claims' roots, computes $f$ at these $\mathsf{k}$ points, and from them
+   obligations' roots, computes $f$ at these $\mathsf{k}$ points, and from them
    $\mathrm{Fold}(f, \mathsf{k}, z)(q)$.
 5. **The word of the group.** As in a full round of STIR, the group's word on
    $D$ is $h := \mathrm{DegCor}(\cdot, \psi, \mathrm{Quotient}(g, G, \mathsf{Ans}), \cdot)$,
@@ -129,7 +141,7 @@ a group with domain $L$ works as follows.
    their values, and $\psi$ is a new challenge. The degree correction brings
    $h$ to the degree bound of $y$.
 
-After the last claim round, the verifier samples $\xi \in \mathbb{E}$, and STIR
+After the last obligation round, the verifier samples $\xi \in \mathbb{E}$, and STIR
 tests
 
 $$ y' := y + \sum_{b} \xi^{b+1} h_b $$
@@ -138,30 +150,30 @@ instead of $y$, where $h_b$ is the word of group $b$. The first STIR round
 computes $y'(x)$ at each query point $x \in D$, so the verifier also opens every
 $g_b$ there.
 
-**No constraint on the claim's domain.** Since $g$ lives on $D$, the claim's
+**No constraint on the obligation's domain.** Since $g$ lives on $D$, the obligation's
 domain $L$ need not equal $D$ or any domain of STIR. The one condition is the
 one that lets STIR omit its fill oracle (STIR paper, Remark 5.3): $L^\mathsf{k}$
-and $D$ must be disjoint. The verifier checks this and rejects a claim that
+and $D$ must be disjoint. The verifier checks this and rejects an obligation that
 violates it. Both domains are cosets of subgroups of order a power of 2, so they
 are disjoint unless $o^\mathsf{k} / 7$ has an order that is a power of 2, which
 the verifier decides with one exponentiation. Two cases are always disjoint: a
-claim on a subgroup ($o = 1$), and a claim on the domain of another proof of
+obligation about a table on a subgroup ($o = 1$), and one about a table on the domain of another proof of
 Triton VM ($o = 7$), since $7^{\mathsf{k}-1}$ does not have such an order, by
 the argument of section *Differences from Construction 5.2* of the chapter STIR
 Soundness.
 
-**A program without claims** has no claim round and $y' = y$. Its proof
+**A program without obligations** has no obligation round and $y' = y$. Its proof
 differs from today's only by the new auxiliary column and the encoding of the
 claim.
 
-**The prover's input.** The prover needs every claimed table, its rows on $L$
+**The prover's input.** The prover needs the table of every obligation, its rows on $L$
 and its Merkle tree. `Prover::prove` gets them as an additional argument.
 
 ### tasm-lib
 
-`StarkVerify` absorbs the claim, including the new field, and gets the claim
+`StarkVerify` absorbs the claim, including the new field, and gets the obligation
 rounds, so that the recursive verifier accepts exactly the proofs that the
-Rust verifier accepts. For a proof without claims, the claim rounds are empty.
+Rust verifier accepts. For a proof without obligations, the obligation rounds are empty.
 The new column adds one term to the evaluation of the AIR and one column to the
 opened auxiliary rows.
 
@@ -171,20 +183,20 @@ Neither application is part of this change. They show what the mechanism is
 for and where it stops.
 
 **Deferring the low-degree test of inner proofs.** $V_2$ would check the
-quotient equation of an inner proof and emit claims about its three tables at
+quotient equation of an inner proof and write obligations about its three tables at
 the out-of-domain points, instead of running its STIR. In profile 8 of the
 report of idea I14, STIR takes 146,424 of the 259,071 OpStack rows of one
 verification, or 56.5 %. In a chain of recursive proofs, however, this does not
-terminate. Let $\pi_j$ be the proof at step $j$, whose program emitted claims
+terminate. Let $\pi_j$ be the proof at step $j$, whose program wrote obligations
 about the tables of $\pi_{j-1}$. Only $\pi_j$'s low-degree test certifies these
-claims. If $V_2$ at step $j + 1$ skips that test too, it must emit the claims
+obligations. If $V_2$ at step $j + 1$ skips that test too, it must write them
 again, and its prover needs the tables of $\pi_{j-1}$. By induction, the prover
 at step $j$ needs the tables of all earlier proofs. The TIP's footnote 1
-excludes such claims across several proofs.
+excludes such obligations across several proofs.
 
 **Proving a sub-computation with fresh commitments.** The prover commits to the
 tables of a separate IOP, for instance one for the evaluation of the AIR, and
-$V_2$ emits claims about them. The outer proof certifies these claims, so they
+$V_2$ writes obligations about them. The outer proof certifies these obligations, so they
 do not propagate. In profile 8, the evaluation of the AIR takes 47,555
 Processor rows and 73,475 OpStack rows per verification. Without it in both
 verifications of $V_2$, the computed maximal row count is about 411,544 instead
@@ -197,9 +209,9 @@ the driver confirms its wording:
 
 | ID | Qualitative improvement | Rule relaxed | Limit | Granted |
 | :--- | :--- | :--- | :--- | :--- |
-| A6 | Relative access to polynomial commitments (TIP-0010): the instruction `write_pcs`, whose claims the low-degree test of the program's proof certifies | The change improves performance ([Performance](#2-performance)), for all metrics | Only degradations caused by the instruction, its evaluation argument and the new field of the claim, as the comparison report shows | 2026-12-22, by the driver, in the fork |
+| A6 | Relative access to polynomial commitments (TIP-0010): the instruction `write_pcs`, whose obligations the low-degree test of the program's proof certifies | The change improves performance ([Performance](#2-performance)), for all metrics | Only degradations caused by the instruction, its evaluation argument and the new field of the claim, as the comparison report shows | 2026-12-22, by the driver, in the fork |
 
-The workload emits no claims, so these are its only costs: one auxiliary column
+The workload writes no obligations, so these are its only costs: one auxiliary column
 of the 94, a few constraints, the absorption of an empty list, and the
 corresponding rows of `StarkVerify`.
 
@@ -218,11 +230,11 @@ with it, and the predecessor is measured on the new workload.
 *Sketch.*
 
 **The relation.** The proof attests that the VM runs the program on the input
-to the output and the claim stream **and** that every claim holds. The claims
-are part of the claim, so they are fixed before round 1, and every challenge
+to the output and the obligation stream **and** that every obligation holds. The
+obligations are part of the claim, so they are fixed before round 1, and every challenge
 comes after their roots.
 
-**Programs without claims**, including the workload. The only change is one
+**Programs without obligations**, including the workload. The only change is one
 auxiliary column and its constraints. This raises the degree of round 4's curve
 over the trace columns from 484 to 485, and the degree of round 2's curve by the
 number of new constraints. Allowance A5 permits losses from univariate batching,
@@ -234,8 +246,8 @@ matter. The code of the chapter computes the exact loss. The proven security
 level does not change, since its query terms do not depend on the number of
 columns.
 
-**Programs with claims.** Each claim round is a full round of STIR, on a word
-that the verifier computes from the claimed tables. Its error has the three
+**Programs with obligations.** Each obligation round is a full round of STIR, on a word
+that the verifier computes from the obligations' tables. Its error has the three
 terms of a STIR round, by the STIR paper, Lemma 5.4: folding, out-of-domain
 sampling, and queries. The chapter STIR Soundness gives them for the domain,
 rate and number of queries of the round. Batching the words $h_b$ into $y'$
@@ -244,19 +256,19 @@ queries $t_L$ and of out-of-domain points $\mathsf{s}$ is chosen per round for
 the security level, as `StirParameters::try_into_stir` does for the other
 rounds.
 
-**The meaning of a claim beyond unique decoding.** In the proven regime, the
+**The meaning of an obligation beyond unique decoding.** In the proven regime, the
 radius exceeds the unique-decoding radius. The extractor then yields, for each
-claim, one tuple of polynomials within the radius that agrees with all values.
-Other tuples within the radius may exist. A claim determines a single tuple
+obligation, one tuple of polynomials within the radius that agrees with all values.
+Other tuples within the radius may exist. An obligation determines a single tuple
 only if its points are sampled after its root is fixed, as the out-of-domain
-point of round 3 is. The program that emits a claim is responsible for this.
+point of round 3 is. The program that writes an obligation is responsible for this.
 
 ## Zero-Knowledge
 
-The proof opens each claimed table at $\mathsf{k} t_L$ points of its domain and
-reveals the claimed values. A table opened by more than one proof is opened at
+The proof opens the table of each obligation at $\mathsf{k} t_L$ points of its domain and
+reveals the obligation's values. A table opened by more than one proof is opened at
 the points of all of them. Its trace randomizers must cover all openings and
-claimed values together, by the counting argument of the chapter
+prescribed values together, by the counting argument of the chapter
 [Zero-Knowledge](https://github.com/TritonVM/triton-vm/blob/master/specification/src/zero-knowledge.md).
 The words $g_b$ are the prover's own and reveal values of folded polynomials,
 which need their own randomization, as the folded words of STIR do.
@@ -264,26 +276,26 @@ which need their own randomization, as the folded words of STIR do.
 ## Where the Source Did Not Match Triton VM
 
 - **Instruction.** The TIP prefers repurposing `write_io`. The driver chose the
-  dedicated instruction `write_pcs`, which keeps standard output and claims
+  dedicated instruction `write_pcs`, which keeps standard output and obligations
   apart.
 - **Subgroup or coset.** The TIP's codewords live on subgroups. Here they live
   on any coset of a subgroup of order a power of 2, including subgroups.
 - **One codeword or a table.** The TIP's root commits to one codeword. Triton VM
-  commits tables, one row per leaf. A claim here covers all $w$ codewords of a
+  commits tables, one row per leaf. An obligation here covers all $w$ codewords of a
   table, with one list of values each.
 - **The codeword itself.** The TIP adds both the committed codeword and its
   quotient to the low-degree test. The quotient suffices: if
   $(u - v)/(X - x)$ is close to a polynomial $Q$ of degree less than $d - 1$,
   then $u$ is close to $(X - x) Q + v$.
-- **STIR rounds.** The TIP proposes adding claims to selected rounds of STIR,
-  which ties a claim's domain to the domain of that round. Here each group of
-  claims gets a STIR round of its own, whose committed word lives on $D$.
+- **STIR rounds.** The TIP proposes adding its claims to selected rounds of STIR,
+  which ties their domain to the domain of that round. Here each group of
+  obligations gets a STIR round of its own, whose committed word lives on $D$.
 - **Multiple hops.** Footnote 1 excludes them. Section
   [Applications](#applications) shows that the recursive verifier needs them.
 
 ## Expected Effect on the Metrics
 
-The workload emits no claims. Each metric changes only through the new
+The workload writes no obligations. Each metric changes only through the new
 auxiliary column, the new constraints and the absorption of the new field of the
 claim.
 
@@ -306,5 +318,5 @@ these degradations.
 1. The wording of allowance A6.
 2. The number of new constraints, and with it the exact loss of the conjectured
    security level, from the soundness code.
-3. The number of queries and out-of-domain points of the claim rounds.
+3. The number of queries and out-of-domain points of the obligation rounds.
 4. Whether the harness change goes in this change or in a change of its own.
