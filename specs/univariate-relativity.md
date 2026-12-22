@@ -323,7 +323,7 @@ these degradations.
 
 ## Open Items
 
-2. The number of new constraints, and with it the exact loss of the conjectured
+1. The number of new constraints, and with it the exact loss of the conjectured
    security level, from the soundness code.
-3. The number of queries and out-of-domain points of the obligation rounds.
-4. Whether the harness change goes in this change or in a change of its own.
+2. The number of queries and out-of-domain points of the obligation rounds.
+3. Whether the harness change goes in this change or in a change of its own.
