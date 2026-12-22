@@ -34,7 +34,11 @@ The driver decided the following on 2026-12-22.
    own before they are batched with the DEEP word. Evaluation obligations can
    therefore be about codewords on any domain.
 4. The change is the mechanism alone. A new allowance, proposed in section
-   [Allowance](#allowance), covers its cost.
+   [Allowance](#allowance), covers its cost. The gains come from a later change,
+   an IOP for the evaluation of the AIR, which is a separate idea, to be taken
+   up after this change is merged.
+5. `NonDeterminism` gains, for each obligation, the coefficients of its
+   polynomial, a description of its domain, and the list of its points.
 
 ## Notation
 
@@ -160,8 +164,10 @@ Soundness.
 differs from today's only by the new auxiliary column and the encoding of the
 claim.
 
-**The prover's input.** The prover needs the function of every obligation, its values on $L$
-and its Merkle tree. They are part of `NonDeterminism`, in a new field.
+**The prover's input.** For each obligation, `NonDeterminism` holds the
+coefficients of its polynomial, a description of its domain $L$, and its points
+$x_i$. From these the prover computes the function on $L$, its Merkle tree, and
+the values $v_i$.
 
 ### tasm-lib
 
