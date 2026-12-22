@@ -127,30 +127,27 @@ obligations, where the verifier samples $\theta_D$ after round 4. No codeword is
 committed for $h_D$: the verifier computes it from the functions $u$ wherever it
 needs it.
 
-**Other obligations.** Group the obligations that are not direct by domain:
-obligations with the same offset and the same domain length form one *group*.
-Between round 4 and STIR, the IOP gets one *obligation round* for each group, in
-the order in which the group's first obligation appears. The obligation round of
-a group with domain $L$ works as follows.
+**Other obligations.** Between round 4 and STIR, the IOP gets one
+*obligation round* for each obligation that is not direct, in the order of the
+obligations. The obligation round of an obligation $\mathsf{C}$ with domain $L$,
+about the function $u$, works as follows.
 
-1. **Quotients.** For each obligation $\mathsf{C}$ of the group, about the
-   function $u$, the word $\mathrm{Quotient}(u, \{x_i\}, \{v_i\})$ on $L$ has
+1. **Quotient.** The word $\mathrm{Quotient}(u, \{x_i\}, \{v_i\})$ on $L$ has
    degree less than $d - m$ if the obligation holds. The verifier samples
-   $\theta \in \mathbb{E}$, and $f$ is the sum of these words with the powers of
-   $\theta$ as weights, in the order of the obligations. Words whose
-   degree bounds differ are first brought to the largest one with
-   $\mathrm{DegCor}$.
+   $\theta \in \mathbb{E}$, and $f$ is this word times $\theta$, brought with
+   $\mathrm{DegCor}$ to the bound $B$: $d - m$ rounded up to a multiple of
+   $\mathsf{k}$.
 2. **Folding.** The verifier samples $z \in \mathbb{E}$. The prover commits to
    the evaluation $g$ on $D$ of the polynomial $\mathrm{PolyFold}(\hat{f}, \mathsf{k}, z)$,
    where $\hat{f}$ is the polynomial behind $f$.
 3. **Out-of-domain values.** The verifier samples $\mathsf{s}$ points of
    $\mathbb{E}$. The prover sends the values of $g$ at them.
 4. **Queries.** The verifier samples $t_L$ points of $L^\mathsf{k}$. At each
-   point $q$, it opens every obligation's function at the $\mathsf{k}$
+   point $q$, it opens $u$ at the $\mathsf{k}$
    points $w \in L$ with $w^\mathsf{k} = q$, authenticates them against the
-   obligations' roots, computes $f$ at these $\mathsf{k}$ points, and from them
+   obligation's root, computes $f$ at these $\mathsf{k}$ points, and from them
    $\mathrm{Fold}(f, \mathsf{k}, z)(q)$.
-5. **The word of the group.** As in a full round of STIR, the group's word on
+5. **The word of the round.** As in a full round of STIR, the round's word on
    $D$ is $h := \mathrm{DegCor}(\cdot, \psi, \mathrm{Quotient}(g, G, \mathsf{Ans}), \cdot)$,
    where $G$ collects the out-of-domain points and the queries, $\mathsf{Ans}$
    their values, and $\psi$ is a new challenge. The degree correction brings
@@ -162,7 +159,7 @@ tests
 $$ y' := y + \sum_{b} \xi^{b+1} h_b $$
 
 instead of $y$, where $h_0 := h_D$ and $h_b$, for $b \geqslant 1$, is the word
-of group $b$. The first STIR round computes $y'(x)$ at each query point
+of obligation round $b$. The first STIR round computes $y'(x)$ at each query point
 $x \in D$, so the verifier also opens every $g_b$ there, and the function of
 every direct obligation.
 
@@ -333,8 +330,13 @@ which need their own randomization, as the folded words of STIR do.
   but a program that never executes `write_pcs` writes no element. The stream
   is also one contiguous part of the claim's field, which the recursive
   verifier absorbs into the evaluation argument without a loop.
-- **Degree bound of a group.** The group's bound $B$ is the largest bound of its
-  quotients rounded up to a multiple of $\mathsf{k}$. Folding by $\mathsf{k}$
+- **One round per obligation.** The draft grouped the obligations that are not
+  direct by domain, one obligation round per group. The implementation gives
+  each such obligation a round of its own. This costs more only when several
+  obligations share a domain, and it spares the recursive verifier a search
+  for the group of each obligation.
+- **Degree bound of a round.** The round's bound $B$ is the bound $d - m$ of
+  its quotient rounded up to a multiple of $\mathsf{k}$. Folding by $\mathsf{k}$
   maps the polynomials of degree less than $\mathsf{k}\lceil B/\mathsf{k}\rceil$
   to those of degree less than $\lceil B/\mathsf{k}\rceil$, so without rounding
   the round would accept a combination of degree up to
@@ -354,6 +356,28 @@ which need their own randomization, as the folded words of STIR do.
 - **Columns.** Degree lowering adds one main and one auxiliary column on top of
   the new auxiliary column: 385 main and 96 auxiliary columns, 7 more weighted
   columns, not 3.
+- **Leaves.** The leaf of a committed word's Merkle tree is the value itself,
+  its three coefficients followed by two zeros, not its hash. The map is
+  injective, so the root binds the values as well. The recursive verifier
+  checks a path with `merkle_step` alone, without the sponge, which it needs
+  for the transcript in the middle of an obligation round.
+- **Domain length.** $|L| \leqslant 2^{31}$, so that the node indices of a tree
+  over $L$ are below $2^{32}$, as `merkle_step` requires.
+- **Queries.** The queries of an obligation round are deduplicated in order of
+  first occurrence, as in the recursive STIR verifier, so that neither
+  verifier sorts them.
+- **Unsupported obligations.** The verifier also rejects an obligation whose
+  folded bound $B/\mathsf{k}$ exceeds $|D|$; without this check the plan
+  computed the logarithm of 0.
+- **Instruction order.** `WritePcs` is the last variant of `AnInstruction`. In
+  the middle, it shifted the derived `Hash` of the later variants, and with it
+  the fingerprints of tasm-lib's signed-off snippets.
+- **The recursive verifier.** `ObligationRounds` evaluates each quotient in
+  barycentric form, $\sum_i w_i (u - v_i)/(x - x_i)$, which equals
+  $(u - \mathsf{Ans}(x))/Z(x)$ and needs no interpolation, and folds a coset
+  the same way. It reads the numbers of queries and out-of-domain points from
+  tables computed by the Rust functions. A proof without obligations costs it a
+  few instructions per query.
 
 ## Expected Effect on the Metrics
 
