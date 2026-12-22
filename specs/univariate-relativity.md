@@ -1,9 +1,8 @@
 # Univariate Relativity: Claims About Committed Codewords
 
-*Draft of 2026-12-22, for the driver's comments.* Sections
-[Soundness](#soundness) and [Zero-Knowledge](#zero-knowledge) are sketches.
-Section [Decisions for the Driver](#decisions-for-the-driver) lists the open
-choices that the rest of the specification depends on.
+*Draft of 2026-12-22, second revision, after the driver's decisions of the same
+day.* Sections [Soundness](#soundness) and [Zero-Knowledge](#zero-knowledge)
+are sketches. Section [Open Items](#open-items) lists what is not settled.
 
 ## Source
 
@@ -16,23 +15,38 @@ writes *claims* about committed polynomials to an output stream, and the
 low-degree test of the proof of that program certifies them. In the
 applications, the recursive verifier hands its cryptographic work to such
 claims, and the evaluation of the AIR is proven by a separate polynomial IOP.
-This specification states the mechanism precisely. It then shows that the first
-application cannot work in a chain of recursive proofs, which is the workload of
-`AUTORESEARCH.md`, and states what the second would gain.
+This specification states the mechanism. Section
+[Applications](#applications) explains why the first application cannot work in
+a chain of recursive proofs, which is the workload of `AUTORESEARCH.md`, and
+why neither application is part of this change.
+
+## Decisions
+
+The driver decided the following on 2026-12-22.
+
+1. Claims are written with a dedicated instruction, `write_pcs`.
+2. A claim gives one list of values per committed codeword, one value for each
+   of the claim's points.
+3. Each claim's codewords go through a STIR round of their own before they are
+   batched with the DEEP word. Claims can therefore live on any domain.
+4. The change is the mechanism alone. A new allowance, proposed in section
+   [Allowance](#allowance), covers its cost.
 
 ## Notation
 
-This specification uses the notation of the chapter
-[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md).
+This specification uses the notation of the chapters
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md)
+and
+[STIR Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/stir-soundness.md).
 
 | Symbol | Meaning |
 | :--- | :--- |
 | $\mathbb{F}$, $\mathbb{E}$ | The base field and its extension of degree 3 |
-| $N$, $D$, $\rho$ | The trace length, the domain of the committed words, a coset of order $8N$ with offset 7, and the rate $1/4$ |
-| $\alpha$ | The out-of-domain point of round 3 |
+| $N$, $D$, $\rho$ | The trace length, the domain of the committed words (a coset of order $8N$ with offset 7), and the rate $1/4$ |
 | $\mu, \nu, \gamma$ | The indeterminates of round 4, which batch the DEEP quotients |
-| $y$ | The batched DEEP word, which the low-degree test tests |
-| $t$ | The number of first-round queries, 84 |
+| $y$ | The batched DEEP word, which STIR tests |
+| $\mathsf{k}$ | The folding factor of STIR, 8 |
+| $\mathrm{Quotient}$, $\mathrm{Fold}$, $\mathrm{PolyFold}$, $\mathrm{DegCor}$ | The operators of the [STIR paper](https://eprint.iacr.org/2024/390), Definitions 4.2, 4.8, 4.7 and 4.12 |
 | $V_2$ | The two-to-one recursive verifier of the workload |
 
 Symbols that this specification introduces are defined where they first occur.
@@ -41,257 +55,256 @@ Symbols that this specification introduces are defined where they first occur.
 
 ### Relative Claims
 
-A *committed table* is a matrix with $|D|$ rows and $w \geqslant 1$ columns,
-whose entries all lie in $\mathbb{F}$ or all lie in $\mathbb{E}$, together with
-the Merkle tree over its rows. Row $r$ belongs to the point $7 \cdot \omega^r$ of
-$D$, where $\omega$ generates the subgroup of order $|D|$, and its leaf is the
-Tip5 hash of the row's coefficients in base-field representation. This is how
-Triton VM commits its main, auxiliary and quotient tables today. Write $u_c$ for
-column $c$, read as a function $D \to \mathbb{E}$.
+A *committed table* consists of a domain $L = o \cdot \langle \omega_L \rangle$,
+a coset of a subgroup of $\mathbb{F}^\times$ of order a power of 2; a matrix with
+$|L|$ rows and $w \geqslant 1$ columns, whose entries all lie in $\mathbb{F}$ or
+all lie in $\mathbb{E}$; and the Merkle tree over its rows. Row $r$ belongs to
+the point $o \cdot \omega_L^r$, and its leaf is the Tip5 hash of the row's
+coefficients in base-field representation. This is how Triton VM commits its
+main, auxiliary and quotient tables today, with $L = D$. Column $c$, read as a
+function $L \to \mathbb{E}$, is a *codeword* $u_c$.
 
 A *relative claim* is a tuple
 
-$$ \mathsf{C} = (\mathsf{root}, \log_2 |D|, \mathsf{field}, w, d, (x_i)_{i < m}, (v_{i,c})_{i < m, c < w}) , $$
+$$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, \mathsf{field}, w, d, (x_i)_{i < m}, (v_{c,i})_{c < w,\, i < m}\bigr) , $$
 
-with a Merkle root, the length of the domain, the field of the entries, the
-width, a degree bound $d \leqslant \rho |D|$, $m \geqslant 1$ points
-$x_i \in \mathbb{E} \setminus D$, and values $v_{i,c} \in \mathbb{E}$. It states
+with a Merkle root, the domain's offset and length, the field of the entries,
+the width, a degree bound $d$ with $\mathsf{k} \leqslant d \leqslant |L|/2$,
+$m \geqslant 1$ points $x_i \in \mathbb{E} \setminus L$, and for each codeword
+$c$ the list of values $v_{c,0}, \ldots, v_{c,m-1} \in \mathbb{E}$. It states
 that the table under $\mathsf{root}$ is close to a table whose columns are
-evaluations of polynomials $P_c$ of degree less than $d$ with $P_c(x_i) = v_{i,c}$
-for all $i$ and $c$. Section [Soundness](#soundness) makes "close" precise.
+evaluations of polynomials $P_c$ of degree less than $d$ with
+$P_c(x_i) = v_{c,i}$. Section [Soundness](#soundness) makes "close" precise.
+The bound $d \leqslant |L|/2$ is the TIP's.
 
-The domain of every claim is the domain $D$ of the proof that certifies it. A
-claim whose $\log_2 |D|$ differs from that of the proof is rejected.
+### The Instruction `write_pcs`
 
-### Where Claims Come From
+`write_pcs` $n$, for $n \in \{1, \ldots, 5\}$, behaves like `write_io` $n$ on the
+stack: it writes $\mathtt{st0}, \ldots, \mathtt{st}(n{-}1)$ to a stream and
+removes them from the stack. Its stream is the *claim stream*, separate from
+standard output. The opcode is new, and its bits follow the opcode encoding for
+an instruction with an argument that shrinks the stack. No existing instruction
+changes.
 
-A program emits claims through the instruction `write_io`, after its ordinary
-output. The struct `Claim` gets a new field `relative_claims`, a list of
-relative claims, and the standard output of the run must equal
-`output` followed by the encoding of `relative_claims`. The Processor Table's
-evaluation argument for standard output runs over this concatenation, so the AIR
-does not change and no instruction changes. A program that emits no claims has
-an empty list and the same output as today.
+The struct `Claim` gets a new field `relative_claims`, a list of relative
+claims. The claim stream of the run must equal the encoding of this list with
+`BFieldCodec`. The Processor Table gets one auxiliary column,
+`ClaimStreamEvalArg`, an evaluation argument with a new challenge, built like
+`OutputTableEvalArg`: it starts at the default initial value, absorbs the
+written elements on every `write_pcs` row, stays unchanged on every other row,
+and its terminal constraint compares it with the evaluation of the encoded list.
+`write_pcs` joins the instruction group of `write_io` for its stack constraints.
 
-The program decides which claims it writes, so every claim is the output of a
-computation that the proof attests. The field `relative_claims` is part of the
-claim, so the verifier chooses which suffix of the output it reads as claims, and
-the Fiat-Shamir sponge absorbs it with the rest of the claim.
+A program that never executes `write_pcs` has an empty list.
 
 ### The Proof of a Program That Emits Claims
 
-Let $\mathsf{C}^{(1)}, \ldots, \mathsf{C}^{(L)}$ be the relative claims of the
-claim. The IOP of the chapter Soundness changes in round 4 and in the query
-round only.
+Let $\mathsf{C}^{(1)}, \ldots, \mathsf{C}^{(L)}$ be the claim's relative
+claims, and group them by domain: claims with the same offset and the same
+domain length form one *group*. Rounds 1 to 4 of the chapter Soundness stay as
+they are. Between round 4 and STIR, the IOP gets one *claim round* for each
+group, in the order in which the group's first claim appears. The claim round of
+a group with domain $L$ works as follows.
 
-**Round 4.** For each claim $\ell$, point $i$ and column $c$, define the DEEP
-quotient
+1. **Quotients.** For each claim $\mathsf{C}$ of the group and each codeword
+   $c$ of it, the word $\mathrm{Quotient}(u_c, \{x_i\}, v_{c,\cdot})$ on $L$ has
+   degree less than $d - m$ if the claim holds. The verifier samples
+   $\theta \in \mathbb{E}$, and $f$ is the sum of these words with the powers of
+   $\theta$ as weights, in the order of claims and then codewords. Words whose
+   degree bounds differ are first brought to the largest one with
+   $\mathrm{DegCor}$.
+2. **Folding.** The verifier samples $z \in \mathbb{E}$. The prover commits to
+   the evaluation $g$ on $D$ of the polynomial $\mathrm{PolyFold}(\hat{f}, \mathsf{k}, z)$,
+   where $\hat{f}$ is the polynomial behind $f$.
+3. **Out-of-domain values.** The verifier samples $\mathsf{s}$ points of
+   $\mathbb{E}$. The prover sends the values of $g$ at them.
+4. **Queries.** The verifier samples $t_L$ points of $L^\mathsf{k}$. At each
+   point $q$, it opens the $\mathsf{k}$ rows of every claim's table at the
+   points $w \in L$ with $w^\mathsf{k} = q$, authenticates them against the
+   claims' roots, computes $f$ at these $\mathsf{k}$ points, and from them
+   $\mathrm{Fold}(f, \mathsf{k}, z)(q)$.
+5. **The word of the group.** As in a full round of STIR, the group's word on
+   $D$ is $h := \mathrm{DegCor}(\cdot, \psi, \mathrm{Quotient}(g, G, \mathsf{Ans}), \cdot)$,
+   where $G$ collects the out-of-domain points and the queries, $\mathsf{Ans}$
+   their values, and $\psi$ is a new challenge. The degree correction brings
+   $h$ to the degree bound of $y$.
 
-$$ q^{(\ell)}_{i,c}(X) := \frac{u^{(\ell)}_c(X) - v^{(\ell)}_{i,c}}{X - x^{(\ell)}_i} , $$
+After the last claim round, the verifier samples $\xi \in \mathbb{E}$, and STIR
+tests
 
-of degree less than $d_\ell - 1$ if the claim holds. If $d_\ell - 1$ is smaller
-than the degree bound of $y$, the quotient is degree-corrected with the operator
-$\mathrm{DegCor}$ of the [STIR paper](https://eprint.iacr.org/2024/390),
-Definition 4.12, and one new challenge $\psi$, so that the low-degree test
-enforces $d_\ell$ and not the larger bound of $y$. Number the corrected
-quotients $\hat{q}_0, \hat{q}_1, \ldots$ in the order of $\ell$, then $i$,
-then $c$. The verifier samples a new indeterminate $\xi \in \mathbb{E}$ with
-$\mu, \nu, \gamma$, and the tested word becomes
+$$ y' := y + \sum_{b} \xi^{b+1} h_b $$
 
-$$ y' := y + \gamma^4 Y_4 , \qquad Y_4 := \sum_j \xi^j \hat{q}_j . $$
+instead of $y$, where $h_b$ is the word of group $b$. The first STIR round
+computes $y'(x)$ at each query point $x \in D$, so the verifier also opens every
+$g_b$ there.
 
-For a program without claims, $Y_4 = 0$ and $y' = y$, so neither the proof nor
-the verifier changes, except for the encoding of the claim.
+**No constraint on the claim's domain.** Since $g$ lives on $D$, the claim's
+domain $L$ need not equal $D$ or any domain of STIR. The one condition is the
+one that lets STIR omit its fill oracle (STIR paper, Remark 5.3): $L^\mathsf{k}$
+and $D$ must be disjoint. The verifier checks this and rejects a claim that
+violates it. Both domains are cosets of subgroups of order a power of 2, so they
+are disjoint unless $o^\mathsf{k} / 7$ has an order that is a power of 2, which
+the verifier decides with one exponentiation. Two cases are always disjoint: a
+claim on a subgroup ($o = 1$), and a claim on the domain of another proof of
+Triton VM ($o = 7$), since $7^{\mathsf{k}-1}$ does not have such an order, by
+the argument of section *Differences from Construction 5.2* of the chapter STIR
+Soundness.
 
-**Queries.** At each first-round query point $x \in D$, the verifier already
-opens the rows of the main, auxiliary and quotient tables to compute $y(x)$. It
-now also opens row $x$ of every claim's table, authenticates it against the
-claim's root, and computes $Y_4(x)$ from it. The proof carries these rows and
-their authentication structures.
+**A program without claims** has no claim round and $y' = y$. Its proof
+differs from today's only by the new auxiliary column and the encoding of the
+claim.
 
-**The prover's input.** The prover of the outer proof needs every claim's table,
-its rows on $D$ and its Merkle tree. `Prover::prove` gets them as an additional
-argument. The TIP leaves open who supplies them; here it is the caller, who must
-have them from the proof or the computation that committed the table.
+**The prover's input.** The prover needs every claimed table, its rows on $L$
+and its Merkle tree. `Prover::prove` gets them as an additional argument.
 
-## Applications and the Workload
+### tasm-lib
 
-### Deferring the Low-Degree Test of Inner Proofs
+`StarkVerify` absorbs the claim, including the new field, and gets the claim
+rounds, so that the recursive verifier accepts exactly the proofs that the
+Rust verifier accepts. For a proof without claims, the claim rounds are empty.
+The new column adds one term to the evaluation of the AIR and one column to the
+opened auxiliary rows.
 
-The TIP's first application lets $V_2$ verify an inner proof $\pi$ without its
-low-degree test. $V_2$ reads $\pi$'s three roots and its out-of-domain rows,
-checks the quotient equation at $\alpha$, and emits claims that the three tables
-take the out-of-domain values at $\alpha$ and $g\alpha$. The outer proof's
-low-degree test certifies them. This removes from $V_2$ the STIR verification
-and the authentication of the opened rows. In profile 8 of the report of idea
-I14, the STIR verification alone takes 146,424 of the 259,071 OpStack rows of
-one verification, or 56.5 %.
+## Applications
 
-**In a chain of recursive proofs, this does not terminate.** Let $\pi_j$ be the
-proof of $V_2$ at step $j$ of the chain, and suppose its program emitted claims
-$\mathsf{C}_j$ about the tables of $\pi_{j-1}$. Only $\pi_j$'s low-degree test
-certifies $\mathsf{C}_j$. If $V_2$ at step $j + 1$ skips that test as well, it
-must emit $\mathsf{C}_j$ again, and the prover at step $j + 1$ needs the tables
-of $\pi_{j-1}$. By induction, the prover at step $j$ needs the tables of all
-earlier proofs. If $V_2$ runs $\pi_j$'s low-degree test instead, it does all the
-work of today and, in addition, opens the tables of $\pi_{j-1}$ at $\pi_j$'s
-queries.
+Neither application is part of this change. They show what the mechanism is
+for and where it stops.
 
-The TIP's footnote 1 excludes claims that propagate across several proofs. The
-workload's chain needs exactly that. Hash-based *accumulation* addresses it:
-each step folds the incoming claims and the previous accumulator into one new
-claim, at the cost of a few openings, and a single low-degree test at the end
-decides the last accumulator.
-[Bünz–Mishra–Nguyen–Wang, ePrint 2024/474](https://eprint.iacr.org/2024/474)
-does this for a bounded number of steps, and
-[Arc, ePrint 2024/1731](https://eprint.iacr.org/2024/1731) for an unbounded
-number. Neither is in the scope of TIP-0010. The locators within these papers
-are not checked yet.
+**Deferring the low-degree test of inner proofs.** $V_2$ would check the
+quotient equation of an inner proof and emit claims about its three tables at
+the out-of-domain points, instead of running its STIR. In profile 8 of the
+report of idea I14, STIR takes 146,424 of the 259,071 OpStack rows of one
+verification, or 56.5 %. In a chain of recursive proofs, however, this does not
+terminate. Let $\pi_j$ be the proof at step $j$, whose program emitted claims
+about the tables of $\pi_{j-1}$. Only $\pi_j$'s low-degree test certifies these
+claims. If $V_2$ at step $j + 1$ skips that test too, it must emit the claims
+again, and its prover needs the tables of $\pi_{j-1}$. By induction, the prover
+at step $j$ needs the tables of all earlier proofs. The TIP's footnote 1
+excludes such claims across several proofs.
 
-### Proving a Sub-Computation with Fresh Commitments
+**Proving a sub-computation with fresh commitments.** The prover commits to the
+tables of a separate IOP, for instance one for the evaluation of the AIR, and
+$V_2$ emits claims about them. The outer proof certifies these claims, so they
+do not propagate. In profile 8, the evaluation of the AIR takes 47,555
+Processor rows and 73,475 OpStack rows per verification. Without it in both
+verifications of $V_2$, the computed maximal row count is about 411,544 instead
+of 518,183. The memory-deltas of idea I6 use the mechanism in the same way.
 
-The TIP's second application proves the evaluation of the AIR at $\alpha$, which
-$V_2$ now computes instruction by instruction, with a separate polynomial IOP.
-The prover of the outer proof commits to the tables of that IOP, and $V_2$
-checks the IOP's identities at a random point and emits claims about these
-tables. The tables are fresh at every step of the chain, and the outer proof
-certifies them, so the claims do not propagate.
+## Allowance
 
-In profile 8, the evaluation of the AIR costs 47,555 Processor rows, 73,475
-OpStack rows and 30,129 Ram rows per verification. Removing it from both
-verifications of $V_2$, and ignoring the cost of checking the IOP, gives
-computed heights of 411,544 Processor rows (from 506,654), 371,233 OpStack rows
-(from 518,183) and 337,484 Ram rows (from 397,742). The maximal row count $H$
-then falls from 518,183 to about 411,544, by about 20.6 %. The padded height
-remains $2^{19}$, since $H > 2^{18} = 262{,}144$. Prover time and memory
-therefore change only by the cost of the IOP's tables, which section
-[Expected Effect on the Metrics](#expected-effect-on-the-metrics) estimates.
+Proposed row, to be added to section *Allowances* of `AUTORESEARCH.md` once
+the driver confirms its wording:
 
-This application needs an IOP for the evaluation of a fixed arithmetic circuit,
-the AIR's constraint circuit, whose inputs are the out-of-domain rows, the
-challenges and $\alpha$. Its design is not part of this draft.
+| ID | Qualitative improvement | Rule relaxed | Limit | Granted |
+| :--- | :--- | :--- | :--- | :--- |
+| A6 | Relative access to polynomial commitments (TIP-0010): the instruction `write_pcs`, whose claims the low-degree test of the program's proof certifies | The change improves performance ([Performance](#2-performance)), for all metrics | Only degradations caused by the instruction, its evaluation argument and the new field of the claim, as the comparison report shows | 2026-12-22, by the driver, in the fork |
 
-### Continuations
-
-Idea I6 needs the mechanism with fresh commitments only. Each segment proof
-commits a table of its memory-delta, and the merge program emits claims about
-the two deltas and about the composed delta, at a point it samples. The composed
-delta is committed in the merge proof, so every claim refers to a table of the
-current proof or of the proofs it verifies directly.
+The workload emits no claims, so these are its only costs: one auxiliary column
+of the 94, a few constraints, the absorption of an empty list, and the
+corresponding rows of `StarkVerify`.
 
 ## The Harness
 
 At the driver's request, the workload changes: $V_2$ verifies two different
 claims, not two copies of one. The harness builds two chains, from base inputs
 $n$ and $n - 1$ of `FIBONACCI_SEQUENCE`, both of padded height $2^{20}$. Let $j$
-be the smallest index at which both chains reach their fixed point. The workload
-is $V_2$ on $(\mathsf{claim}_j, \pi_j)$ and $(\mathsf{claim}'_j, \pi'_j)$.
-
-The change to the workload is part of this change. Section *Metrics* of
-`AUTORESEARCH.md` defines the workload and changes with it, and the
-predecessor is measured on the new workload. With identical copies, the claims
-of the two inner proofs would coincide, and a prover that merges equal claims
-would measure better than it should.
+be the smallest index at which both chains have reached their fixed point. The
+workload is $V_2$ on $(\mathsf{claim}_j, \pi_j)$ and
+$(\mathsf{claim}'_j, \pi'_j)$. Section *Metrics* of `AUTORESEARCH.md` changes
+with it, and the predecessor is measured on the new workload.
 
 ## Soundness
 
-*Sketch.* The relation that the proof attests becomes: the VM runs the program
-on the input to the output, followed by the encoded claims, **and** every claim
-holds. The claims are part of the claim, so they are fixed before round 1, and
-every challenge is sampled after their roots.
+*Sketch.*
 
-1. **Round 4** gains the curve $Y_4$, of degree one less than the number of
-   corrected quotients, and the curve over $\gamma$ grows from degree 3 to
-   degree 4. Allowance A5 covers losses from univariate batching that a change
-   introduces. Whether it covers the degree of $Y_4$ must be decided (decision
-   5). With fresh commitments the number of quotients is small. For the first
-   application, two inner proofs would contribute about $2 \cdot 2 \cdot 478$
-   quotients, and the curve degree of round 4 would grow from 484 to about
-   2,400.
-2. **Meaning of a claim beyond unique decoding.** In the proven regime the radius
-   exceeds the unique-decoding radius. The extractor then yields, for each
-   claim, one interleaved codeword within the radius that agrees with all
-   $(x_i, v_{i,c})$. Other codewords within the radius may exist. A claim pins
-   down a single polynomial only if its points are sampled after the root is
-   fixed, as the out-of-domain point of round 3 is. The program that emits a
-   claim is responsible for this. The two applications above sample their
-   points after the roots.
-3. **The degree correction.** The STIR paper's Definition 4.11, $\mathrm{Combine}$,
-   batches degree-corrected words of different degrees, and its Lemma 4.13
-   bounds the probability that the combination is close to the code while some
-   word is not. Round 4 needs this bound as an additional term.
+**The relation.** The proof attests that the VM runs the program on the input
+to the output and the claim stream **and** that every claim holds. The claims
+are part of the claim, so they are fixed before round 1, and every challenge
+comes after their roots.
 
-The chapters Soundness and STIR Soundness change in round 4 only. The
-analysis of STIR does not change, because it starts from the word $y'$.
+**Programs without claims**, including the workload. The only change is one
+auxiliary column and its constraints. This raises the degree of round 4's curve
+over the trace columns from 484 to 485, and the degree of round 2's curve by the
+number of new constraints. Allowance A5 permits losses from univariate batching,
+and for idea I14 it covered seven new columns, which cost 0.021 bits. In the
+exponential form of the conjecture, where the degree enters as a factor, one
+column costs $\log_2(485/484) \approx 0.003$ bits of round 4's term. Round 2's
+term lies more than 24 bits below $\varepsilon_\mathsf{IOP}$ and does not
+matter. The code of the chapter computes the exact loss. The proven security
+level does not change, since its query terms do not depend on the number of
+columns.
+
+**Programs with claims.** Each claim round is a full round of STIR, on a word
+that the verifier computes from the claimed tables. Its error has the three
+terms of a STIR round, by the STIR paper, Lemma 5.4: folding, out-of-domain
+sampling, and queries. The chapter STIR Soundness gives them for the domain,
+rate and number of queries of the round. Batching the words $h_b$ into $y'$
+adds one more curve, of degree equal to the number of groups. The number of
+queries $t_L$ and of out-of-domain points $\mathsf{s}$ is chosen per round for
+the security level, as `StirParameters::try_into_stir` does for the other
+rounds.
+
+**The meaning of a claim beyond unique decoding.** In the proven regime, the
+radius exceeds the unique-decoding radius. The extractor then yields, for each
+claim, one tuple of polynomials within the radius that agrees with all values.
+Other tuples within the radius may exist. A claim determines a single tuple
+only if its points are sampled after its root is fixed, as the out-of-domain
+point of round 3 is. The program that emits a claim is responsible for this.
 
 ## Zero-Knowledge
 
-The outer proof opens each claim's table at its $t$ query points, and reveals
-the claim's values $v_{i,c}$ in its claim. A table that is opened by more than
-one proof, such as a delta table of I6, is opened at the queries of all of
-them. Its trace randomizers must cover the total number of openings and claimed
-values, by the counting argument of the chapter
+The proof opens each claimed table at $\mathsf{k} t_L$ points of its domain and
+reveals the claimed values. A table opened by more than one proof is opened at
+the points of all of them. Its trace randomizers must cover all openings and
+claimed values together, by the counting argument of the chapter
 [Zero-Knowledge](https://github.com/TritonVM/triton-vm/blob/master/specification/src/zero-knowledge.md).
-With fresh commitments, the outer proof is the only one that opens the table.
+The words $g_b$ are the prover's own and reveal values of folded polynomials,
+which need their own randomization, as the folded words of STIR do.
 
 ## Where the Source Did Not Match Triton VM
 
-- **Subgroup or coset.** The TIP's codewords live on the subgroup of order $n$.
-  Triton VM commits on the coset $D$ with offset 7, which is disjoint from the
-  trace domain. Claims use $D$.
+- **Instruction.** The TIP prefers repurposing `write_io`. The driver chose the
+  dedicated instruction `write_pcs`, which keeps standard output and claims
+  apart.
+- **Subgroup or coset.** The TIP's codewords live on subgroups. Here they live
+  on any coset of a subgroup of order a power of 2, including subgroups.
 - **One codeword or a table.** The TIP's root commits to one codeword. Triton VM
-  commits tables, one row per leaf. A claim here covers all $w$ columns of a
-  table.
-- **Rate.** The TIP requires $d \leqslant n/2$. Here $d \leqslant \rho |D| = |D|/4$,
-  the degree bound of the code that the low-degree test checks.
+  commits tables, one row per leaf. A claim here covers all $w$ codewords of a
+  table, with one list of values each.
 - **The codeword itself.** The TIP adds both the committed codeword and its
   quotient to the low-degree test. The quotient suffices: if
   $(u - v)/(X - x)$ is close to a polynomial $Q$ of degree less than $d - 1$,
-  then $u$ is close to $(X - x) Q + v$, which has degree less than $d$. Triton VM
-  batches only quotients already.
-- **STIR rounds.** The TIP proposes adding claims to selected rounds of STIR.
-  Here claims enter round 4 only, before STIR, which requires their domain to be
-  $D$. A claim on a smaller domain would need the domain $L_i$ of some STIR round,
-  that is, length $|D|/2^i$ and offset $7^{3^i}$. No planned application needs
-  this.
-- **Multiple hops.** Footnote 1 excludes them, and section
-  [Deferring the Low-Degree Test of Inner Proofs](#deferring-the-low-degree-test-of-inner-proofs)
-  shows that the recursive verifier needs them.
+  then $u$ is close to $(X - x) Q + v$.
+- **STIR rounds.** The TIP proposes adding claims to selected rounds of STIR,
+  which ties a claim's domain to the domain of that round. Here each group of
+  claims gets a STIR round of its own, whose committed word lives on $D$.
+- **Multiple hops.** Footnote 1 excludes them. Section
+  [Applications](#applications) shows that the recursive verifier needs them.
 
 ## Expected Effect on the Metrics
 
-- **The mechanism alone** changes no metric: with no claims, $y' = y$, and the
-  only difference is the encoding of the claim. Every metric is then neutral,
-  and section *When a Change Improves a Metric* of `AUTORESEARCH.md` does not
-  count that as an improvement. Passing rule 2 needs either an application or
-  an allowance (decision 4).
-- **With the evaluation of the AIR proven by an IOP**, $H$ falls by about 20 %,
-  as computed above, and the padded height stays $2^{19}$. The prover commits
-  to the IOP's tables on $D$, with $|D| = 2^{22}$. Each costs about as much as
-  one main column of the trace, of which there are 384. A handful of such
-  columns costs well under the noise margin of 3 % in time and 1 % in memory.
-  This is an estimate from column counts, not a measurement. The verifier gains
-  the IOP's checks and the opening of the IOP's tables at $t$ points, to be
-  counted against the 20 %.
-- **Deferring inner low-degree tests** would remove the largest part of $V_2$,
-  but needs accumulation (see above).
+The workload emits no claims. Each metric changes only through the new
+auxiliary column, the new constraints and the absorption of the new field of the
+claim.
 
-## Decisions for the Driver
+- **Time and memory.** One auxiliary column of 94, which is about 3 of 666
+  weighted columns (a main column counting 1, an auxiliary one 3), or 0.45 %.
+  This is an estimate from column counts. It is below the noise margins of 3 %
+  for time but close to that of 1 % for memory.
+- **Maximal row count.** `StarkVerify` evaluates a few more constraints and
+  reads one more auxiliary column per opened row. With 84 queries and two
+  verifications, this adds a few hundred rows to the OpStack Table, the
+  bottleneck, of 518,183.
+- **Proof size.** One more auxiliary column per opened row: 3 words for each of
+  84 rows, plus 3 for the out-of-domain rows, about 2 KB of 757,568 bytes.
 
-1. **Output channel.** Claims as a suffix of standard output, marked by the field
-   `relative_claims` of `Claim`, with no AIR change (this draft). Alternatively, a
-   new instruction `write_pcs` with its own evaluation argument, which costs one
-   auxiliary column and a new instruction.
-2. **Claim format.** One value per column and point (this draft). Alternatively,
-   one value per point for a combination of the columns with the powers of one
-   indeterminate that the program samples. That gives shorter claims and fewer
-   quotients, at the price of a second batching step.
-3. **Domains.** Claims on $D$ only (this draft), or also on the domains of later
-   STIR rounds.
-4. **Scope of the measured change.** (a) The mechanism and the IOP for the
-   evaluation of the AIR, which gives a measurable gain in $H$ and needs that IOP
-   designed. (b) The mechanism alone, with a new allowance like A2 for
-   "relative access to polynomial commitments". (c) Accumulation first, as a new
-   idea, since it is what the recursive verifier needs to drop its low-degree
-   tests.
-5. **Allowance A5** for the curve $Y_4$, or a separate limit.
+Every metric is therefore neutral or degrades slightly. Allowance A6 covers
+these degradations.
+
+## Open Items
+
+1. The wording of allowance A6.
+2. The number of new constraints, and with it the exact loss of the conjectured
+   security level, from the soundness code.
+3. The number of queries and out-of-domain points of the claim rounds.
+4. Whether the harness change goes in this change or in a change of its own.
