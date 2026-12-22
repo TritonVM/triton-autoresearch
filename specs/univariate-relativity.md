@@ -205,8 +205,9 @@ of 518,183. The memory-deltas of idea I6 use the mechanism in the same way.
 
 ## Allowance
 
-Proposed row, to be added to section *Allowances* of `AUTORESEARCH.md` once
-the driver confirms its wording:
+Row of section *Allowances* of `AUTORESEARCH.md`, as the driver granted it on
+2026-12-22. Allowance A5 covers the loss of the conjectured security level from
+the new auxiliary column:
 
 | ID | Qualitative improvement | Rule relaxed | Limit | Granted |
 | :--- | :--- | :--- | :--- | :--- |
@@ -322,7 +323,6 @@ these degradations.
 
 ## Open Items
 
-1. The wording of allowance A6.
 2. The number of new constraints, and with it the exact loss of the conjectured
    security level, from the soundness code.
 3. The number of queries and out-of-domain points of the obligation rounds.
