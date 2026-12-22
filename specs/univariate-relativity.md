@@ -102,7 +102,8 @@ changes.
 
 The struct `Claim` gets a new field `obligations`, a list of evaluation
 obligations. The obligation stream of the run must equal the encoding of this list with
-`BFieldCodec`. The Processor Table gets one auxiliary column,
+`BFieldCodec`, without its first element (see section
+[Found During Implementation](#found-during-implementation)). The Processor Table gets one auxiliary column,
 `ObligationStreamEvalArg`, an evaluation argument with a new challenge, built like
 `OutputTableEvalArg`: it starts at the default initial value, absorbs the
 written elements on every `write_pcs` row, stays unchanged on every other row,
@@ -324,22 +325,54 @@ which need their own randomization, as the folded words of STIR do.
 - **Multiple hops.** Footnote 1 excludes them. Section
   [Applications](#applications) shows that the recursive verifier needs them.
 
+## Found During Implementation
+
+- **The obligation stream.** It is the encoding of the list without its first
+  element, the number of obligations: the obligations' encodings, each preceded
+  by its length. The encoding of the empty list is one element, its length 0,
+  but a program that never executes `write_pcs` writes no element. The stream
+  is also one contiguous part of the claim's field, which the recursive
+  verifier absorbs into the evaluation argument without a loop.
+- **Degree bound of a group.** The group's bound $B$ is the largest bound of its
+  quotients rounded up to a multiple of $\mathsf{k}$. Folding by $\mathsf{k}$
+  maps the polynomials of degree less than $\mathsf{k}\lceil B/\mathsf{k}\rceil$
+  to those of degree less than $\lceil B/\mathsf{k}\rceil$, so without rounding
+  the round would accept a combination of degree up to
+  $\mathsf{k}\lceil B/\mathsf{k}\rceil - 1$. A test caught this. Degree
+  correction to the rounded bound keeps a polynomial of too high degree too high.
+- **Parameters of an obligation round.** The round makes as many queries as
+  `StirParameters::num_in_domain_queries` gives for the expansion factor
+  $2^{\lfloor \log_2(|L|/B) \rfloor}$, and as many out-of-domain points as
+  `StirParameters::num_ood_queries` gives for $g$ on $D$. The proof cannot
+  decide a group whose folded bound $B/\mathsf{k}$ is not larger than the number
+  of queries and out-of-domain points together, since the quotient of $g$ would
+  leave no degree; the prover and the verifier reject such an obligation as
+  unsupported. A round in which the prover sends the folded polynomial in the
+  clear, like STIR's final round, would remove this restriction.
+- **Well-formedness.** An obligation also needs fewer points than its degree
+  bound, $m < d$, so that its quotient has a positive degree bound.
+- **Columns.** Degree lowering adds one main and one auxiliary column on top of
+  the new auxiliary column: 385 main and 96 auxiliary columns, 7 more weighted
+  columns, not 3.
+
 ## Expected Effect on the Metrics
 
 The workload writes no obligations. Each metric changes only through the new
 auxiliary column, the new constraints and the absorption of the new field of the
 claim.
 
-- **Time and memory.** One auxiliary column of 94, which is about 3 of 666
-  weighted columns (a main column counting 1, an auxiliary one 3), or 0.45 %.
+- **Time and memory.** One new auxiliary column, and with degree lowering one
+  more main and one more auxiliary column: 7 of 666 weighted columns (a main
+  column counting 1, an auxiliary one 3), or 1.05 %.
   This is an estimate from column counts. It is below the noise margins of 3 %
   for time but close to that of 1 % for memory.
 - **Maximal row count.** `StarkVerify` evaluates a few more constraints and
   reads one more auxiliary column per opened row. With 84 queries and two
   verifications, this adds a few hundred rows to the OpStack Table, the
   bottleneck, of 518,183.
-- **Proof size.** One more auxiliary column per opened row: 3 words for each of
-  84 rows, plus 3 for the out-of-domain rows, about 2 KB of 757,568 bytes.
+- **Proof size.** One more main and two more auxiliary columns per opened row:
+  7 words for each of 84 rows, plus 18 for the two out-of-domain rows, about
+  5 KB of 757,568 bytes.
 
 Every metric is therefore neutral or degrades slightly. Allowance A6 covers
 these degradations.
