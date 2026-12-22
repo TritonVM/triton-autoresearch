@@ -34,12 +34,15 @@ The driver decided the following on 2026-12-22.
    STIR's first round can absorb, is batched with the DEEP word directly. Any
    other evaluation obligation goes through a STIR round first. Evaluation
    obligations can therefore be about codewords on any domain.
-4. The change is the mechanism alone. A new allowance, proposed in section
+4. The change is the mechanism alone. Allowance A6, granted in section
    [Allowance](#allowance), covers its cost. The gains come from a later change,
    an IOP for the evaluation of the AIR, which is a separate idea, to be taken
    up after this change is merged.
 5. `NonDeterminism` gains, for each obligation, the coefficients of its
    polynomial, a description of its domain, and the list of its points.
+6. The harness change belongs to this change. The report measures the
+   predecessor and the candidate on the same new workload, so that the
+   performance numbers compare like for like, allowance A6 notwithstanding.
 
 ## Notation
 
@@ -346,4 +349,3 @@ these degradations.
 1. The number of new constraints, and with it the exact loss of the conjectured
    security level, from the soundness code.
 2. The number of queries and out-of-domain points of the obligation rounds.
-3. Whether the harness change goes in this change or in a change of its own.
