@@ -30,9 +30,10 @@ The driver decided the following on 2026-12-22.
 1. Evaluation obligations are written with a dedicated instruction, `write_pcs`.
 2. An evaluation obligation gives one list of values per committed codeword, one
    value for each of its points.
-3. The codewords of each evaluation obligation go through a STIR round of their
-   own before they are batched with the DEEP word. Evaluation obligations can
-   therefore be about codewords on any domain.
+3. An evaluation obligation on the domain $D$ of the proof, with a degree bound
+   STIR's first round can absorb, is batched with the DEEP word directly. Any
+   other evaluation obligation goes through a STIR round first. Evaluation
+   obligations can therefore be about codewords on any domain.
 4. The change is the mechanism alone. A new allowance, proposed in section
    [Allowance](#allowance), covers its cost. The gains come from a later change,
    an IOP for the evaluation of the AIR, which is a separate idea, to be taken
@@ -110,10 +111,22 @@ A program that never executes `write_pcs` has an empty list.
 ### The Proof of a Program That Writes Obligations
 
 Let $\mathsf{C}^{(1)}, \ldots, \mathsf{C}^{(L)}$ be the evaluation
-obligations of the claim, and group them by domain: obligations with the same offset and the same
-domain length form one *group*. Rounds 1 to 4 of the chapter Soundness stay as
-they are. Between round 4 and STIR, the IOP gets one *obligation round* for each
-group, in the order in which the group's first obligation appears. The obligation round of
+obligations of the claim. An obligation is *direct* if its domain is $D$ and its
+degree bound satisfies $d - m \leqslant d_y$, where $d_y$ is the degree bound of
+the DEEP word $y$. Rounds 1 to 4 of the chapter Soundness stay as they are.
+
+**Direct obligations.** For a direct obligation about the function $u$, the word
+$\mathrm{DegCor}(d_y, \mathrm{Quotient}(u, \{x_i\}, \{v_i\}))$ on $D$ has degree less
+than $d_y$ if the obligation holds. The word $h_D$ is the sum of these words with
+the powers of $\theta_D \in \mathbb{E}$ as weights, in the order of the
+obligations, where the verifier samples $\theta_D$ after round 4. No codeword is
+committed for $h_D$: the verifier computes it from the functions $u$ wherever it
+needs it.
+
+**Other obligations.** Group the obligations that are not direct by domain:
+obligations with the same offset and the same domain length form one *group*.
+Between round 4 and STIR, the IOP gets one *obligation round* for each group, in
+the order in which the group's first obligation appears. The obligation round of
 a group with domain $L$ works as follows.
 
 1. **Quotients.** For each obligation $\mathsf{C}$ of the group, about the
@@ -144,12 +157,13 @@ tests
 
 $$ y' := y + \sum_{b} \xi^{b+1} h_b $$
 
-instead of $y$, where $h_b$ is the word of group $b$. The first STIR round
-computes $y'(x)$ at each query point $x \in D$, so the verifier also opens every
-$g_b$ there.
+instead of $y$, where $h_0 := h_D$ and $h_b$, for $b \geqslant 1$, is the word
+of group $b$. The first STIR round computes $y'(x)$ at each query point
+$x \in D$, so the verifier also opens every $g_b$ there, and the function of
+every direct obligation.
 
-**No constraint on the obligation's domain.** Since $g$ lives on $D$, the obligation's
-domain $L$ need not equal $D$ or any domain of STIR. The one condition is the
+**No constraint on the obligation's domain.** Since $g$ lives on $D$, the domain $L$ of an
+obligation that is not direct need not equal $D$ or any domain of STIR. The one condition is the
 one that lets STIR omit its fill oracle (STIR paper, Remark 5.3): $L^\mathsf{k}$
 and $D$ must be disjoint. The verifier checks this and rejects an obligation that
 violates it. Both domains are cosets of subgroups of order a power of 2, so they
@@ -160,7 +174,7 @@ Triton VM ($o = 7$), since $7^{\mathsf{k}-1}$ does not have such an order, by
 the argument of section *Differences from Construction 5.2* of the chapter STIR
 Soundness.
 
-**A program without obligations** has no obligation round and $y' = y$. Its proof
+**A program without obligations** has no obligation round, $h_D = 0$, and $y' = y$. Its proof
 differs from today's only by the new auxiliary column and the encoding of the
 claim.
 
@@ -248,7 +262,13 @@ matter. The code of the chapter computes the exact loss. The proven security
 level does not change, since its query terms do not depend on the number of
 columns.
 
-**Programs with obligations.** Each obligation round is a full round of STIR, on a word
+**Direct obligations.** Their quotients join the batch of round 4 as further
+DEEP quotients, the way the quotients of the trace columns do. The error terms
+are those of round 4 in the chapter Soundness: the DEEP lemma (STIR paper,
+Lemma 4.4) for each point $x_i \notin D$, and the degree correction (Lemma 4.13).
+The batching curve gains one degree per direct obligation.
+
+**Obligations that are not direct.** Each obligation round is a full round of STIR, on a word
 that the verifier computes from the obligations' functions. Its error has the three
 terms of a STIR round, by the STIR paper, Lemma 5.4: folding, out-of-domain
 sampling, and queries. The chapter STIR Soundness gives them for the domain,
