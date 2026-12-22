@@ -563,6 +563,7 @@ allowance names it in its commit message.
 | A2 | Continuations, as defined below | The change improves performance ([Performance](#2-performance)), for the metrics $T_\mathsf{C}$, $M_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{F}$, $H$ and $S$ | None: the change need not improve any metric, and the maintainers judge its degradations when they merge it | 2026-11-25 |
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
 | A4 | The removal of a noticeable disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
+| A5 | Batching weights that the verifier derives from one sampled indeterminate per family, instead of sampling one weight per batched object, as defined below | A change preserves soundness only if both security levels are at least as large as at the predecessor ([Soundness](#1-soundness)) | The conjectured security level by at most 1.5 bits at $N = 2^{28}$ and by at most 3 bits at every other trace length of the results table of the chapter on the soundness of the low-degree test, and only by the loss that univariate batching causes, as the comparison report shows; the proven security level not at all | 2026-12-18, by the driver, in the fork; the limit extended to the other trace lengths 2026-12-19, by the driver, in the fork |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -615,6 +616,28 @@ contain anything else, so that the comparison report can attribute every
 degradation to the removal. If the VM is changed rather than the AIR, the
 semantics change only on executions on which the predecessor's VM and AIR
 disagree; the specification of the change names them.
+
+*Allowance A5.* A change *batches univariately* in a round of the chapter
+[Soundness](https://github.com/TritonVM/triton-vm/blob/master/specification/src/soundness.md)
+if, in that round, the verifier samples one indeterminate per batched family
+and the weight of the $i$-th object of a family is the $i$-th power of its
+indeterminate. Sampling one weight per object, as the predecessor does, makes
+each family affine, and the round's error is proportional to the number of
+weights that let a false statement pass. Under univariate batching each family
+is instead a parametrized curve, whose degree is one less than the number of
+objects in it, and that number of weights grows by the degree. The allowance
+permits the resulting loss of the conjectured security level, within the limit
+above, and no other loss. The comparison report states both security levels before and
+after the change, at every trace length of the chapter's results table, and
+the sum of the degrees of the curves of each round that the change batches
+univariately.
+
+The limit holds per trace length, and the two numbers differ because the
+degree enters the bound of a round once while the security level is a sum of
+many terms: how much of a round's loss reaches the security level depends on
+how far that round's term sits below the term that determines the sum, which
+varies with the trace length. The measurement of idea I14 found 1.43 bits at
+$N = 2^{28}$ and 2.70 bits at $N = 2^{21}$.
 
 ## 3. Immutable Parameters
 
@@ -750,7 +773,7 @@ information. The agent updates the status whenever it changes.
 | I11 | Grinding in rounds other than the query round, such as the folding rounds or DEEP batching | [ethSTARK, Theorem 6](https://eprint.iacr.org/2021/582) | | proposed | In the conjectured regime, these terms are close to the query term; extends I1 |
 | I12 | Fewer rows per Tip5 permutation in the Hash table | agent | | proposed | Tip5 is immutable; its arithmetization is not |
 | I13 | New instructions for the inner loops of the recursive verifier, such as FRI folding or the DEEP update | agent | | proposed | Allowance A1 permits deleting the instructions they make obsolete |
-| I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | | proposed | Targets the RAM and Processor tables of the recursive verifier. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
+| I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | [specs/funky-instructions.md](specs/funky-instructions.md) | passed | Targets the RAM and Processor tables of the recursive verifier. Implements two of the note's instructions, `b_horner3` and `x_horner3`, and deletes none. Uses allowance A5. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
 | I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
 | I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | passed | Allowance A4 covers the cost of the fixes |
 
@@ -847,6 +870,7 @@ to its column Idea. The maintainers may edit it; an agent does not.
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | 2026-12-09 | I2 | [report](reports/2026-12-09-stir.md) | 0.00 % | 0.84 % | 1.43 % | 0.60 % | -2.78 % |
 | 2026-12-11 | I16 | [report](reports/2026-12-11-audit-fixes.md) | 0.76 % | 0.29 % | -0.13 % | -0.30 % | -0.19 % |
+| 2026-12-19 | I14 | [report](reports/2026-12-19-funky-instructions.md) | 55.63 % | 50.75 % | 48.55 % | 45.96 % | 18.70 % |
 
 ## 8. Rejected Ideas
 
