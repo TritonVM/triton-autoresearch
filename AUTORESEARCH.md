@@ -409,11 +409,13 @@ passing. The metrics, however, come from the dynamic layout only.
 **The input.** The two proofs that $V_2$ verifies are themselves proofs of
 $V_2$. Define a sequence of proofs as follows. $\pi_0$ is a proof of the base
 program $B$, defined below. For $i \geqslant 0$, $\pi_{i+1}$ is a proof that $V_2$
-accepts two copies of $(\text{claim}_i, \pi_i)$. Let $j$ be the smallest index
-such that $\pi_{j+1}$ and $\pi_j$ have the same padded height. The *workload*
-is the proving of $\pi_{j+1}$: program $V_2$, with two copies of
-$(\text{claim}_j, \pi_j)$ as input. The time, memory and proof-size metrics
-are measured on it.
+accepts two copies of $(\text{claim}_i, \pi_i)$. The sequence
+$(\pi'_i)_{i \geqslant 0}$ is defined in the same way, with base input $n - 1$
+instead of $n$. Let $j$ be the smallest index such that $\pi_{j+1}$ and $\pi_j$
+have the same padded height, and so do $\pi'_{j+1}$ and $\pi'_j$. The
+*workload* is the proving that $V_2$ accepts $(\text{claim}_j, \pi_j)$ and
+$(\text{claim}'_j, \pi'_j)$: two proofs of different claims. The time, memory
+and proof-size metrics are measured on it.
 
 **The base program.** $B$ is the program `FIBONACCI_SEQUENCE` of
 `triton-vm:triton-vm/src/example_programs.rs`, with public input $n$, where $n$ is the

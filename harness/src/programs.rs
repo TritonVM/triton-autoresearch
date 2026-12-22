@@ -154,7 +154,7 @@ impl SecretWitness for BaseWitness {
 
 impl BaseWitness {
     /// The padded height of the trace of the base program on input `n`.
-    fn padded_height(&self) -> usize {
+    pub fn padded_height(&self) -> usize {
         let (aet, _) =
             VM::trace_execution(self.program(), self.standard_input(), self.nondeterminism())
                 .unwrap();
@@ -318,6 +318,17 @@ impl SecretWitness for TwoToOneVerifierWitness {
 }
 
 impl TwoToOneVerifierWitness {
+    /// The witness of the workload: the pairs `first` and `second`, which
+    /// prove different claims.
+    pub fn pair(first: &ProvenClaim, second: &ProvenClaim) -> Self {
+        Self {
+            proof_1: first.proof.clone(),
+            claim_1: first.claim.clone(),
+            proof_2: second.proof.clone(),
+            claim_2: second.claim.clone(),
+        }
+    }
+
     /// The witness in which both pairs are `proven`. Running the two-to-one
     /// verifier on it verifies the same proof twice, which is how every
     /// proof after the first in the recursion chain is made.

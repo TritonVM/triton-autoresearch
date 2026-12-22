@@ -106,8 +106,6 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "bfieldcodec_derive"
 version = "0.7.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31eeed2785c999e20b91158a336954133e24d7b90d6881f094b7662d27159cfe"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1015,7 +1013,7 @@ dependencies = [
 
 [[package]]
 name = "tasm-lib"
-version = "9.0.0"
+version = "9.1.1"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -1036,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "tasm-object-derive"
-version = "9.0.0"
+version = "9.1.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1174,9 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "twenty-first"
-version = "3.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "198e5c03123a6f76c9b460d449d1e0b951f85f0df5254e560fb20f142f22667b"
+version = "4.0.0"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",
@@ -1398,7 +1394,3 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[patch.unused]]
-name = "twenty-first"
-version = "4.0.0"

@@ -44,10 +44,11 @@ Linux a child's `ru_maxrss` includes the parent's peak at the time of `fork`;
 1. builds the harness binary a second time, with triton-vm's prover profiler
    compiled in;
 2. computes the base input by binary search;
-3. proves the recursion chain `chain[0]` to `chain[j + 1]`;
+3. proves two recursion chains, from the base input `n` and from `n - 1`,
+   until both have reached their fixed point at index `j`;
 4. runs the single verifier on `chain[j]` for the VM profile, and records
    nothing else from it;
-5. proves the workload, the two-to-one verifier on two copies of `chain[j]`,
+5. proves the workload, the two-to-one verifier on `chain[j]` and `chain'[j]`,
    once with `TVM_LDE_TRACE=cache` and once with `TVM_LDE_TRACE=no_cache`,
    for the time, the peak memory and the nine table heights of the workload;
 6. proves the workload twice more with the profiling build, untimed, for the

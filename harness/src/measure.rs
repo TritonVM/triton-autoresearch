@@ -8,20 +8,21 @@
 //! 1. Build the harness binary a second time, with triton-vm's prover
 //!    profiler compiled in ([`prover::build_profiling_binary`]). The timed
 //!    runs use the running binary itself.
-//! 2. Compute the base input ([`BaseWitness::base_input`]) and the recursion
-//!    chain ([`recursion_chain`]). The chain fixes `j`, the pair `chain[j]`
-//!    that the verifiers read, and the proof `chain[j + 1]`, whose size is
-//!    `proof_size`. The base input, `j` and the padded heights of the chain
-//!    go to standard error, where they help a reader of the log but are not
+//! 2. Compute the base input `n` ([`BaseWitness::base_input`]) and the two
+//!    recursion chains ([`recursion_chain`]) from `n` and from `n - 1`. The
+//!    chains fix `j`, the smallest index at which both have reached their
+//!    fixed point, and the pairs `chain[j]` and `chain'[j]` that the workload
+//!    reads. The base input, `j` and the padded heights of the chains go to
+//!    standard error, where they help a reader of the log but are not
 //!    recorded.
 //! 3. Run the single verifier on `chain[j]` for the VM profile. Nothing of
 //!    this run is recorded in the table.
-//! 4. Prove the workload, the two-to-one verifier on two copies of
-//!    `chain[j]`, with `TVM_LDE_TRACE=cache`, for `time_caching` and
+//! 4. Prove the workload, the two-to-one verifier on `chain[j]` and
+//!    `chain'[j]`, with `TVM_LDE_TRACE=cache`, for `time_caching` and
 //!    `memory_caching`, and with `TVM_LDE_TRACE=no_cache`, for `time_frugal`
 //!    and `memory_frugal`. The prover process also reports the nine table
 //!    heights of the workload's execution trace, the largest of which is
-//!    `max_row_count`. Check that both proofs equal `chain[j + 1]`.
+//!    `max_row_count`. The size of its proof is `proof_size`.
 //! 5. Prove the workload on each prover path once more with the profiling
 //!    build, untimed, for the prover profiles.
 //! 6. Append the [`Measurement`] as a row to the table of the machine (module
@@ -57,6 +58,7 @@ use tasm_lib::triton_vm::prelude::*;
 
 use crate::machine;
 use crate::machine::Commits;
+use crate::programs::BASE_PADDED_HEIGHT;
 use crate::programs::BaseWitness;
 use crate::programs::ProvenClaim;
 use crate::programs::SecretWitness;
@@ -125,15 +127,21 @@ pub fn measure(alias: &str) -> Result<(), String> {
 
     eprintln!("computing the base input");
     let base = BaseWitness::base_input();
-    let chain = recursion_chain(&base, &prover);
-    let j = chain.len() - 2;
-    let padded_heights: Vec<usize> = chain
-        .iter()
-        .map(|p| p.proof.padded_height().unwrap())
-        .collect();
+    let other_base = BaseWitness { n: base.n - 1 };
+    assert_eq!(other_base.padded_height(), BASE_PADDED_HEIGHT);
+    let mut chain = recursion_chain(&base, &prover);
+    let mut other_chain = recursion_chain(&other_base, &prover);
+    let j = chain.len().max(other_chain.len()) - 2;
+    extend_chain(&mut chain, j, &prover);
+    extend_chain(&mut other_chain, j, &prover);
+    let heights = |chain: &[ProvenClaim]| -> Vec<usize> {
+        chain.iter().map(|p| p.proof.padded_height().unwrap()).collect()
+    };
     eprintln!(
-        "base input {}, j = {j}, padded heights of the chain {padded_heights:?}",
-        base.n
+        "base input {}, j = {j}, padded heights of the chains {:?} and {:?}",
+        base.n,
+        heights(&chain),
+        heights(&other_chain),
     );
 
     let pair = &chain[j];
@@ -149,7 +157,7 @@ pub fn measure(alias: &str) -> Result<(), String> {
     )
     .unwrap();
 
-    let workload = ProverJob::from(&TwoToOneVerifierWitness::twice(pair));
+    let workload = ProverJob::from(&TwoToOneVerifierWitness::pair(pair, &other_chain[j]));
     let caching = [("TVM_LDE_TRACE", "cache")];
     let frugal = [("TVM_LDE_TRACE", "no_cache")];
     let caching_run = prover::prove_out_of_process(&prover, &workload, &caching, None);
@@ -167,7 +175,7 @@ pub fn measure(alias: &str) -> Result<(), String> {
         prover::prove_out_of_process(&profiling_prover, &workload, &frugal, Some(&frugal_profile)),
     ];
 
-    let workload_proof = &chain[j + 1].proof;
+    let workload_proof = &caching_run.proof;
     for run in [&caching_run, &frugal_run]
         .into_iter()
         .chain(&profiled_runs)
@@ -263,6 +271,24 @@ fn recursion_chain(base: &BaseWitness, prover: &Path) -> Vec<ProvenClaim> {
             chain.len() < MAX_CHAIN_LENGTH,
             "the padded heights do not settle"
         );
+    }
+}
+
+/// Extend `chain`, which [`recursion_chain`] returned, until it holds
+/// `chain[j]` and `chain[j + 1]`. A chain that has reached its fixed point keeps
+/// its padded height, which the function checks.
+fn extend_chain(chain: &mut Vec<ProvenClaim>, j: usize, prover: &Path) {
+    while chain.len() < j + 2 {
+        let previous = chain.last().unwrap();
+        eprintln!("extending a chain to index {}", chain.len());
+        let next =
+            ProverJob::from(&TwoToOneVerifierWitness::twice(previous)).prove_out_of_process(prover);
+        assert_eq!(
+            next.proof.padded_height().unwrap(),
+            previous.proof.padded_height().unwrap(),
+            "a padded height changed after the fixed point"
+        );
+        chain.push(next);
     }
 }
 
