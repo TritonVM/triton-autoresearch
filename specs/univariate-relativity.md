@@ -44,6 +44,18 @@ The driver decided the following on 2026-12-22.
    predecessor and the candidate on the same new workload, so that the
    performance numbers compare like for like, allowance A6 notwithstanding.
 
+The driver decided the following on 2026-12-23.
+
+7. The leaf of an obligation's Merkle tree is always the hash of a row, also
+   for one codeword.
+8. An obligation can be about a tuple of codewords on one domain, under one
+   root, with one row per point of the domain. All codewords of the tuple
+   share the points, with one value per codeword and point.
+9. An obligation round does not fold. The prover commits on $D$ to the
+   evaluation of the quotient's polynomial itself, and the verifier reads one
+   row per query. An obligation whose quotient's degree bound exceeds $d_y$ is
+   unsupported.
+
 ## Notation
 
 This specification uses the notation of the chapters
@@ -58,7 +70,7 @@ and
 | $\mu, \nu, \gamma$ | The indeterminates of round 4, which batch the DEEP quotients |
 | $y$ | The batched DEEP word, which STIR tests |
 | $\mathsf{k}$ | The folding factor of STIR, 8 |
-| $\mathrm{Quotient}$, $\mathrm{Fold}$, $\mathrm{PolyFold}$, $\mathrm{DegCor}$ | The operators of the [STIR paper](https://eprint.iacr.org/2024/390), Definitions 4.2, 4.8, 4.7 and 4.12 |
+| $\mathrm{Quotient}$, $\mathrm{DegCor}$ | The operators of the [STIR paper](https://eprint.iacr.org/2024/390), Definitions 4.2 and 4.12 |
 | $V_2$ | The two-to-one recursive verifier of the workload |
 
 Symbols that this specification introduces are defined where they first occur.
@@ -67,13 +79,15 @@ Symbols that this specification introduces are defined where they first occur.
 
 ### Obligations
 
-An *obligation* is a statement about one Reed–Solomon codeword that a
-low-degree test still has to decide: that a committed function $u : L \to \mathbb{E}$
-is close to the evaluation on $L$ of a polynomial of degree less than a bound $d$.
-Here $L = o \cdot \langle \omega_L \rangle$ is a coset of a subgroup of
-$\mathbb{F}^\times$ of order a power of 2. The function is committed through the
-Merkle tree over its values: leaf $r$ is the Tip5 hash of $u(o \cdot \omega_L^r)$.
-An *evaluation obligation* states in addition that this polynomial takes
+An *obligation* is a statement about Reed–Solomon codewords that a low-degree
+test still has to decide: that committed functions
+$u_0, \ldots, u_{c-1} : L \to \mathbb{E}$ agree, on one common set of points of
+$L$ that is large enough, with the evaluations of polynomials of degree less
+than a bound $d$. Here $L = o \cdot \langle \omega_L \rangle$ is a coset of a
+subgroup of $\mathbb{F}^\times$ of order a power of 2, and $c \geqslant 1$ is
+the obligation's *width*. The functions are committed through one Merkle tree:
+leaf $r$ is the Tip5 hash of the row $(u_l(o \cdot \omega_L^r))_l$. An
+*evaluation obligation* states in addition that these polynomials take
 prescribed values at prescribed points. No AIR applies to an obligation. Every
 proof of Triton VM ends round 4 with an obligation, that the batched DEEP word
 $y$ is close to the code, and STIR decides it in the same proof. This
@@ -81,13 +95,14 @@ specification adds evaluation obligations that a program writes.
 
 An evaluation obligation is a tuple
 
-$$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, d, (x_i, v_i)_{i < m}\bigr) , $$
+$$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, d, c, (x_i)_{i < m}, (v_{i,l})_{i < m, l < c}\bigr) , $$
 
 with a Merkle root, the domain's offset and length, a degree bound $d$ with
-$\mathsf{k} \leqslant d \leqslant |L|/2$, and $m \geqslant 1$ points
-$x_i \in \mathbb{E} \setminus L$ with the values $v_i \in \mathbb{E}$ prescribed
-there. It states that the function under $\mathsf{root}$ is close to the
-evaluation of a polynomial $P$ of degree less than $d$ with $P(x_i) = v_i$.
+$d \leqslant |L|/2$, the width $c$, and $1 \leqslant m < d$ distinct points
+$x_i \in \mathbb{E} \setminus L$ with the values $v_{i,l} \in \mathbb{E}$
+prescribed there. It states that the functions under $\mathsf{root}$ agree on a
+common set with the evaluations of polynomials $P_l$ of degree less than $d$
+with $P_l(x_i) = v_{i,l}$.
 Section [Soundness](#soundness) makes "close" precise. The bound
 $d \leqslant |L|/2$ is the TIP's.
 
@@ -119,39 +134,41 @@ obligations of the claim. An obligation is *direct* if its domain is $D$ and its
 degree bound satisfies $d - m \leqslant d_y$, where $d_y$ is the degree bound of
 the DEEP word $y$. Rounds 1 to 4 of the chapter Soundness stay as they are.
 
-**Direct obligations.** For a direct obligation about the function $u$, the word
-$\mathrm{DegCor}(d_y, \mathrm{Quotient}(u, \{x_i\}, \{v_i\}))$ on $D$ has degree less
+For an obligation with the functions $u_l$, let
+$q_l := \mathrm{Quotient}(u_l, \{x_i\}, \{v_{i,l}\})$ on $L$. Each $q_l$ has
+degree less than $d - m$ if the obligation holds. A challenge $\tau$ combines
+the columns of an obligation into one word $\sum_l \tau^l q_l$.
+
+**Direct obligations.** The verifier samples $\theta_D, \psi_D, \tau_D \in \mathbb{E}$
+after round 4. For each direct obligation, the word
+$\mathrm{DegCor}(d_y, \psi_D, \sum_l \tau_D^l q_l, d - m)$ on $D$ has degree less
 than $d_y$ if the obligation holds. The word $h_D$ is the sum of these words with
-the powers of $\theta_D \in \mathbb{E}$ as weights, in the order of the
-obligations, where the verifier samples $\theta_D$ after round 4. No codeword is
-committed for $h_D$: the verifier computes it from the functions $u$ wherever it
-needs it.
+the powers of $\theta_D$ as weights, in the order of the obligations. No
+codeword is committed for $h_D$: the verifier computes it from the rows of the
+obligations wherever it needs it.
 
 **Other obligations.** Between round 4 and STIR, the IOP gets one
 *obligation round* for each obligation that is not direct, in the order of the
-obligations. The obligation round of an obligation $\mathsf{C}$ with domain $L$,
-about the function $u$, works as follows.
+obligations. The obligation round of an obligation $\mathsf{C}$ with domain $L$
+works as follows. Let $B := d - m$.
 
-1. **Quotient.** The word $\mathrm{Quotient}(u, \{x_i\}, \{v_i\})$ on $L$ has
-   degree less than $d - m$ if the obligation holds. The verifier samples
-   $\theta \in \mathbb{E}$, and $f$ is this word times $\theta$, brought with
-   $\mathrm{DegCor}$ to the bound $B$: $d - m$ rounded up to a multiple of
-   $\mathsf{k}$.
-2. **Folding.** The verifier samples $z \in \mathbb{E}$. The prover commits to
-   the evaluation $g$ on $D$ of the polynomial $\mathrm{PolyFold}(\hat{f}, \mathsf{k}, z)$,
-   where $\hat{f}$ is the polynomial behind $f$.
+1. **Combination.** The verifier samples $\tau \in \mathbb{E}$, and
+   $f := \sum_l \tau^l q_l$ on $L$.
+2. **Commitment.** The prover commits to the evaluation $g$ on $D$ of the
+   polynomial $\hat{f}$ behind $f$, of degree less than $B$.
 3. **Out-of-domain values.** The verifier samples $\mathsf{s}$ points of
    $\mathbb{E}$. The prover sends the values of $g$ at them.
-4. **Queries.** The verifier samples $t_L$ points of $L^\mathsf{k}$. At each
-   point $q$, it opens $u$ at the $\mathsf{k}$
-   points $w \in L$ with $w^\mathsf{k} = q$, authenticates them against the
-   obligation's root, computes $f$ at these $\mathsf{k}$ points, and from them
-   $\mathrm{Fold}(f, \mathsf{k}, z)(q)$.
+4. **Queries.** The verifier samples $t_L$ points of $L$. At each point $w$, it
+   opens the row $(u_l(w))_l$, authenticates it against the obligation's root,
+   and computes $f(w)$.
 5. **The word of the round.** As in a full round of STIR, the round's word on
-   $D$ is $h := \mathrm{DegCor}(\cdot, \psi, \mathrm{Quotient}(g, G, \mathsf{Ans}), \cdot)$,
+   $D$ is $h := \mathrm{DegCor}(d_y, \psi, \mathrm{Quotient}(g, G, \mathsf{Ans}), B - |G|)$,
    where $G$ collects the out-of-domain points and the queries, $\mathsf{Ans}$
-   their values, and $\psi$ is a new challenge. The degree correction brings
-   $h$ to the degree bound of $y$.
+   their values, and $\psi$ is a new challenge.
+
+The round is a full round of STIR with folding factor 1. It needs
+$B \leqslant d_y$, so that $\mathsf{RS}[D, B]$ is a subcode of the code that STIR
+tests; the verifier rejects any other obligation as unsupported.
 
 After the last obligation round, the verifier samples $\xi \in \mathbb{E}$, and STIR
 tests
@@ -160,29 +177,30 @@ $$ y' := y + \sum_{b} \xi^{b+1} h_b $$
 
 instead of $y$, where $h_0 := h_D$ and $h_b$, for $b \geqslant 1$, is the word
 of obligation round $b$. The first STIR round computes $y'(x)$ at each query point
-$x \in D$, so the verifier also opens every $g_b$ there, and the function of
-every direct obligation.
+$x \in D$, so the verifier also opens every $g_b$ there, and the row of every
+direct obligation.
 
-**No constraint on the obligation's domain.** Since $g$ lives on $D$, the domain $L$ of an
-obligation that is not direct need not equal $D$ or any domain of STIR. The one condition is the
-one that lets STIR omit its fill oracle (STIR paper, Remark 5.3): $L^\mathsf{k}$
-and $D$ must be disjoint. The verifier checks this and rejects an obligation that
-violates it. Both domains are cosets of subgroups of order a power of 2, so they
-are disjoint unless $o^\mathsf{k} / 7$ has an order that is a power of 2, which
-the verifier decides with one exponentiation. Two cases are always disjoint: a
-obligation about a codeword on a subgroup ($o = 1$), and one about a codeword on the domain of another proof of
-Triton VM ($o = 7$), since $7^{\mathsf{k}-1}$ does not have such an order, by
-the argument of section *Differences from Construction 5.2* of the chapter STIR
-Soundness.
+**The obligation's domain.** Since $g$ lives on $D$, the domain $L$ of an
+obligation that is not direct need not equal $D$ or any domain of STIR. The one
+condition is the one that lets STIR omit its fill oracle (STIR paper,
+Remark 5.3): the queried points of $L$ become points of the quotient of $g$, so
+$L$ and $D$ must be disjoint. The verifier checks this and rejects an obligation
+that violates it. Both domains are cosets of subgroups of order a power of 2, so
+they are disjoint unless $o / 7$ has an order that is a power of 2, which the
+verifier decides with one exponentiation. An obligation about codewords on a
+subgroup ($o = 1$) always qualifies. An obligation about codewords on the domain
+of another proof of Triton VM ($o = 7$) qualifies only if that domain is $D$
+itself, as a direct obligation; on a domain of another length, the two cosets
+meet (see section [Found During Implementation](#found-during-implementation)).
 
 **A program without obligations** has no obligation round, $h_D = 0$, and $y' = y$. Its proof
 differs from today's only by the new auxiliary column and the encoding of the
 claim.
 
 **The prover's input.** For each obligation, `NonDeterminism` holds the
-coefficients of its polynomial, a description of its domain $L$, and its points
-$x_i$. From these the prover computes the function on $L$, its Merkle tree, and
-the values $v_i$.
+coefficients of its polynomials, one list per column, a description of its
+domain $L$, and its points $x_i$. From these the prover computes the functions
+on $L$, their Merkle tree, and the values $v_{i,l}$.
 
 ### tasm-lib
 
@@ -269,12 +287,13 @@ are those of round 4 in the chapter Soundness: the DEEP lemma (STIR paper,
 Lemma 4.4) for each point $x_i \notin D$, and the degree correction (Lemma 4.13).
 The batching curve gains one degree per direct obligation.
 
-**Obligations that are not direct.** Each obligation round is a full round of STIR, on a word
-that the verifier computes from the obligations' functions. Its error has the three
-terms of a STIR round, by the STIR paper, Lemma 5.4: folding, out-of-domain
-sampling, and queries. The chapter STIR Soundness gives them for the domain,
-rate and number of queries of the round. Batching the words $h_b$ into $y'$
-adds one more curve, of degree equal to the number of groups. The number of
+**Obligations that are not direct.** Each obligation round is a full round of
+STIR with folding factor 1, on a word that the verifier computes from the
+obligation's rows. Its error has the terms of a STIR round, by the STIR paper,
+Lemma 5.4: the combination of the columns, out-of-domain sampling, and queries.
+The combination is a curve of degree $c - 1$ and costs nothing for $c = 1$. The
+chapter Obligation Soundness of triton-vm gives the terms. Batching the words
+$h_b$ into $y'$ adds one more curve, of degree equal to the number of rounds. The number of
 queries $t_L$ and of out-of-domain points $\mathsf{s}$ is chosen per round for
 the security level, as `StirParameters::try_into_stir` does for the other
 rounds.
@@ -297,13 +316,14 @@ radius of the committed function takes the prescribed values.
 
 ## Zero-Knowledge
 
-The proof opens the function of each obligation at $\mathsf{k} t_L$ points of its domain and
+The proof opens the rows of each obligation at $t_L$ points of its domain and
 reveals the obligation's values. A function opened by more than one proof is opened at
 the points of all of them. Its trace randomizers must cover all openings and
 prescribed values together, by the counting argument of the chapter
 [Zero-Knowledge](https://github.com/TritonVM/triton-vm/blob/master/specification/src/zero-knowledge.md).
-The words $g_b$ are the prover's own and reveal values of folded polynomials,
-which need their own randomization, as the folded words of STIR do.
+The words $g_b$ are the prover's own and reveal values of combinations of the
+obligation's polynomials, which need their own randomization, as the folded
+words of STIR do.
 
 ## Where the Source Did Not Match Triton VM
 
@@ -317,8 +337,9 @@ which need their own randomization, as the folded words of STIR do.
   $(u - v)/(X - x)$ is close to a polynomial $Q$ of degree less than $d - 1$,
   then $u$ is close to $(X - x) Q + v$.
 - **STIR rounds.** The TIP proposes adding its claims to selected rounds of STIR,
-  which ties their domain to the domain of that round. Here each group of
-  obligations gets a STIR round of its own, whose committed word lives on $D$.
+  which ties their domain to the domain of that round. Here each obligation
+  that is not direct gets a STIR round of its own, whose committed word lives
+  on $D$.
 - **Multiple hops.** Footnote 1 excludes them. Section
   [Applications](#applications) shows that the recursive verifier needs them.
 
