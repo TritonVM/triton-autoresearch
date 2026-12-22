@@ -32,7 +32,7 @@ The driver decided the following on 2026-12-22.
    value for each of its points.
 3. The codewords of each evaluation obligation go through a STIR round of their
    own before they are batched with the DEEP word. Evaluation obligations can
-   therefore be about tables on any domain.
+   therefore be about codewords on any domain.
 4. The change is the mechanism alone. A new allowance, proposed in section
    [Allowance](#allowance), covers its cost.
 
@@ -59,35 +59,29 @@ Symbols that this specification introduces are defined where they first occur.
 
 ### Obligations
 
-A *committed table* consists of a domain $L = o \cdot \langle \omega_L \rangle$,
-a coset of a subgroup of $\mathbb{F}^\times$ of order a power of 2; a matrix with
-$|L|$ rows and $w \geqslant 1$ columns, whose entries all lie in $\mathbb{F}$ or
-all lie in $\mathbb{E}$; and the Merkle tree over its rows. Row $r$ belongs to
-the point $o \cdot \omega_L^r$, and its leaf is the Tip5 hash of the row's
-coefficients in base-field representation. This is how Triton VM commits its
-main, auxiliary and quotient tables today, with $L = D$. Column $c$, read as a
-function $L \to \mathbb{E}$, is a *codeword* $u_c$.
-
-An *obligation* is a statement about a committed table that a low-degree test
-still has to decide: that each codeword of the table is close to the evaluation
-of a polynomial of degree less than a bound $d$. An *evaluation obligation*
-states in addition that these polynomials take prescribed values at prescribed
-points. Every proof of Triton VM ends round 4 with an obligation, that the
-batched DEEP word $y$ is close to the code, and STIR decides it in the same
-proof. This specification adds evaluation obligations that a program writes.
+An *obligation* is a statement about one Reed–Solomon codeword that a
+low-degree test still has to decide: that a committed function $u : L \to \mathbb{E}$
+is close to the evaluation on $L$ of a polynomial of degree less than a bound $d$.
+Here $L = o \cdot \langle \omega_L \rangle$ is a coset of a subgroup of
+$\mathbb{F}^\times$ of order a power of 2. The function is committed through the
+Merkle tree over its values: leaf $r$ is the Tip5 hash of $u(o \cdot \omega_L^r)$.
+An *evaluation obligation* states in addition that this polynomial takes
+prescribed values at prescribed points. No AIR applies to an obligation. Every
+proof of Triton VM ends round 4 with an obligation, that the batched DEEP word
+$y$ is close to the code, and STIR decides it in the same proof. This
+specification adds evaluation obligations that a program writes.
 
 An evaluation obligation is a tuple
 
-$$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, \mathsf{field}, w, d, (x_i)_{i < m}, (v_{c,i})_{c < w,\, i < m}\bigr) , $$
+$$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, d, (x_i, v_i)_{i < m}\bigr) , $$
 
-with a Merkle root, the domain's offset and length, the field of the entries,
-the width, a degree bound $d$ with $\mathsf{k} \leqslant d \leqslant |L|/2$,
-$m \geqslant 1$ points $x_i \in \mathbb{E} \setminus L$, and for each codeword
-$c$ the list of values $v_{c,0}, \ldots, v_{c,m-1} \in \mathbb{E}$. It states
-that the table under $\mathsf{root}$ is close to a table whose columns are
-evaluations of polynomials $P_c$ of degree less than $d$ with
-$P_c(x_i) = v_{c,i}$. Section [Soundness](#soundness) makes "close" precise.
-The bound $d \leqslant |L|/2$ is the TIP's.
+with a Merkle root, the domain's offset and length, a degree bound $d$ with
+$\mathsf{k} \leqslant d \leqslant |L|/2$, and $m \geqslant 1$ points
+$x_i \in \mathbb{E} \setminus L$ with the values $v_i \in \mathbb{E}$ prescribed
+there. It states that the function under $\mathsf{root}$ is close to the
+evaluation of a polynomial $P$ of degree less than $d$ with $P(x_i) = v_i$.
+Section [Soundness](#soundness) makes "close" precise. The bound
+$d \leqslant |L|/2$ is the TIP's.
 
 ### The Instruction `write_pcs`
 
@@ -118,11 +112,11 @@ they are. Between round 4 and STIR, the IOP gets one *obligation round* for each
 group, in the order in which the group's first obligation appears. The obligation round of
 a group with domain $L$ works as follows.
 
-1. **Quotients.** For each obligation $\mathsf{C}$ of the group and each codeword
-   $c$ of it, the word $\mathrm{Quotient}(u_c, \{x_i\}, v_{c,\cdot})$ on $L$ has
+1. **Quotients.** For each obligation $\mathsf{C}$ of the group, about the
+   function $u$, the word $\mathrm{Quotient}(u, \{x_i\}, \{v_i\})$ on $L$ has
    degree less than $d - m$ if the obligation holds. The verifier samples
    $\theta \in \mathbb{E}$, and $f$ is the sum of these words with the powers of
-   $\theta$ as weights, in the order of obligations and then codewords. Words whose
+   $\theta$ as weights, in the order of the obligations. Words whose
    degree bounds differ are first brought to the largest one with
    $\mathrm{DegCor}$.
 2. **Folding.** The verifier samples $z \in \mathbb{E}$. The prover commits to
@@ -131,7 +125,7 @@ a group with domain $L$ works as follows.
 3. **Out-of-domain values.** The verifier samples $\mathsf{s}$ points of
    $\mathbb{E}$. The prover sends the values of $g$ at them.
 4. **Queries.** The verifier samples $t_L$ points of $L^\mathsf{k}$. At each
-   point $q$, it opens the $\mathsf{k}$ rows of every obligation's table at the
+   point $q$, it opens every obligation's function at the $\mathsf{k}$
    points $w \in L$ with $w^\mathsf{k} = q$, authenticates them against the
    obligations' roots, computes $f$ at these $\mathsf{k}$ points, and from them
    $\mathrm{Fold}(f, \mathsf{k}, z)(q)$.
@@ -157,7 +151,7 @@ and $D$ must be disjoint. The verifier checks this and rejects an obligation tha
 violates it. Both domains are cosets of subgroups of order a power of 2, so they
 are disjoint unless $o^\mathsf{k} / 7$ has an order that is a power of 2, which
 the verifier decides with one exponentiation. Two cases are always disjoint: a
-obligation about a table on a subgroup ($o = 1$), and one about a table on the domain of another proof of
+obligation about a codeword on a subgroup ($o = 1$), and one about a codeword on the domain of another proof of
 Triton VM ($o = 7$), since $7^{\mathsf{k}-1}$ does not have such an order, by
 the argument of section *Differences from Construction 5.2* of the chapter STIR
 Soundness.
@@ -166,8 +160,8 @@ Soundness.
 differs from today's only by the new auxiliary column and the encoding of the
 claim.
 
-**The prover's input.** The prover needs the table of every obligation, its rows on $L$
-and its Merkle tree. `Prover::prove` gets them as an additional argument.
+**The prover's input.** The prover needs the function of every obligation, its values on $L$
+and its Merkle tree. They are part of `NonDeterminism`, in a new field.
 
 ### tasm-lib
 
@@ -183,19 +177,20 @@ Neither application is part of this change. They show what the mechanism is
 for and where it stops.
 
 **Deferring the low-degree test of inner proofs.** $V_2$ would check the
-quotient equation of an inner proof and write obligations about its three tables at
-the out-of-domain points, instead of running its STIR. In profile 8 of the
+quotient equation of an inner proof and write an obligation about its batched DEEP
+word, committed as one codeword, instead of running its STIR. In profile 8 of the
 report of idea I14, STIR takes 146,424 of the 259,071 OpStack rows of one
 verification, or 56.5 %. In a chain of recursive proofs, however, this does not
-terminate. Let $\pi_j$ be the proof at step $j$, whose program wrote obligations
-about the tables of $\pi_{j-1}$. Only $\pi_j$'s low-degree test certifies these
+terminate. Let $\pi_j$ be the proof at step $j$, whose program wrote an obligation
+about the DEEP word of $\pi_{j-1}$. Only $\pi_j$'s low-degree test certifies these
 obligations. If $V_2$ at step $j + 1$ skips that test too, it must write them
-again, and its prover needs the tables of $\pi_{j-1}$. By induction, the prover
-at step $j$ needs the tables of all earlier proofs. The TIP's footnote 1
+again, and its prover needs the DEEP word of $\pi_{j-1}$. By induction, the prover
+at step $j$ needs the DEEP words of all earlier proofs, and the verifier the
+checks that tie each of them to its proof. The TIP's footnote 1
 excludes such obligations across several proofs.
 
 **Proving a sub-computation with fresh commitments.** The prover commits to the
-tables of a separate IOP, for instance one for the evaluation of the AIR, and
+codewords of a separate IOP, for instance one for the evaluation of the AIR, and
 $V_2$ writes obligations about them. The outer proof certifies these obligations, so they
 do not propagate. In profile 8, the evaluation of the AIR takes 47,555
 Processor rows and 73,475 OpStack rows per verification. Without it in both
@@ -247,7 +242,7 @@ level does not change, since its query terms do not depend on the number of
 columns.
 
 **Programs with obligations.** Each obligation round is a full round of STIR, on a word
-that the verifier computes from the obligations' tables. Its error has the three
+that the verifier computes from the obligations' functions. Its error has the three
 terms of a STIR round, by the STIR paper, Lemma 5.4: folding, out-of-domain
 sampling, and queries. The chapter STIR Soundness gives them for the domain,
 rate and number of queries of the round. Batching the words $h_b$ into $y'$
@@ -265,8 +260,8 @@ point of round 3 is. The program that writes an obligation is responsible for th
 
 ## Zero-Knowledge
 
-The proof opens the table of each obligation at $\mathsf{k} t_L$ points of its domain and
-reveals the obligation's values. A table opened by more than one proof is opened at
+The proof opens the function of each obligation at $\mathsf{k} t_L$ points of its domain and
+reveals the obligation's values. A function opened by more than one proof is opened at
 the points of all of them. Its trace randomizers must cover all openings and
 prescribed values together, by the counting argument of the chapter
 [Zero-Knowledge](https://github.com/TritonVM/triton-vm/blob/master/specification/src/zero-knowledge.md).
@@ -280,9 +275,6 @@ which need their own randomization, as the folded words of STIR do.
   apart.
 - **Subgroup or coset.** The TIP's codewords live on subgroups. Here they live
   on any coset of a subgroup of order a power of 2, including subgroups.
-- **One codeword or a table.** The TIP's root commits to one codeword. Triton VM
-  commits tables, one row per leaf. An obligation here covers all $w$ codewords of a
-  table, with one list of values each.
 - **The codeword itself.** The TIP adds both the committed codeword and its
   quotient to the low-degree test. The quotient suffices: if
   $(u - v)/(X - x)$ is close to a polynomial $Q$ of degree less than $d - 1$,
