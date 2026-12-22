@@ -776,6 +776,7 @@ information. The agent updates the status whenever it changes.
 | I14 | Funky instructions: univariate batching of trace columns, with `shift_divine`, `sponge_absorb_inplace`, `xxxhorner` and `bbbhorner{0,3,6}` for hashing and batching revealed rows | [triton-vm#259, comment of 2024-08-01](https://github.com/TritonVM/triton-vm/issues/259#issuecomment-2262976105) | [specs/funky-instructions.md](specs/funky-instructions.md) | passed | Targets the RAM and Processor tables of the recursive verifier. Implements two of the note's instructions, `b_horner3` and `x_horner3`, and deletes none. Uses allowance A5. Related: `triton-vm` branch `univariate_batching`, tip "refactor!: Drop `dot_step`, add `horner_step`" |
 | I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
 | I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | passed | Allowance A4 covers the cost of the fixes |
+| I17 | Merkle leafs in bit-reversed order, or in rotated order, where each coset of the trace domain is a run of consecutive leafs | driver, agent | | rejected | No shorter authentication paths, and more rows in the recursive verifier ([report](rejected/2026-12-22-merkle-leaf-order.md)) |
 
 ## 5. Documentation
 
@@ -906,4 +907,4 @@ report has the following form.
 - Reopen if: <the new information that would refute the reason>
 ```
 
-No reports yet.
+- I17: Bit-reversed or rotated order of Merkle leafs. Neither order shortens an authentication path, and both add rows to the recursive verifier ([report](rejected/2026-12-22-merkle-leaf-order.md))
