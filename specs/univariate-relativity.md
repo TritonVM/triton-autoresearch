@@ -439,10 +439,7 @@ words of STIR do.
   recursive verifier did already. Both verifiers check that an obligation's
   points are distinct where the recursive verifier computes the barycentric
   weights, and both authenticate the rows of the obligation rounds after the
-  last challenge, so they report the same error in every case. The ground rules
-  now state the soundness clause of agreement up to proofs that differ in the
-  digests of authentication structures, which the recursive verifier reads
-  from `NonDeterminism`.
+  last challenge, so they report the same error in every case.
 - **Instruction order.** `WritePcs` is the last variant of `AnInstruction`. In
   the middle, it shifted the derived `Hash` of the later variants, and with it
   the fingerprints of tasm-lib's signed-off snippets.

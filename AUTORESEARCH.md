@@ -226,15 +226,11 @@ for every $c$ and $\pi$.
 1. **Completeness.** If $R(c, \pi)$ holds, then $V_1$ halts on input
    $(c, \pi)$ with the nondeterminism that `StarkVerify::update_nondeterminism`
    supplies.
-2. **Soundness.** If $R(c, \pi')$ does not hold for any proof
-   $\pi' \simeq \pi$, then for every value of `NonDeterminism`, $V_1$ does
-   not halt on input $(c, \pi)$, except with probability at most
-   $2^{-\lambda}$. The probability is over the random oracle that models Tip5;
-   the exception covers, for example, nondeterministic Merkle authentication
-   paths that collide with honest ones. Two proofs are *equivalent*,
-   $\pi' \simeq \pi$, if they differ at most in the digests of their
-   authentication structures, which the tasm verifier reads from
-   `NonDeterminism` instead.
+2. **Soundness.** If $R(c, \pi)$ does not hold, then for every value of
+   `NonDeterminism`, $V_1$ does not halt on input $(c, \pi)$, except with
+   probability at most $2^{-\lambda}$. The probability is over the random
+   oracle that models Tip5; the exception covers, for example, nondeterministic
+   Merkle authentication paths that collide with honest ones.
 
 The proof of agreement goes through the checks of section *Verifier Checks*
 one by one, and names for each the tasm instructions that enforce it. Where the tasm verifier receives a
