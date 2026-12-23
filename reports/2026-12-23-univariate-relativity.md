@@ -120,7 +120,7 @@ rows, less the sampling outside the base field and the resampling of
 $\gamma$, about 400 rows net, both computed from the profiles.
 
 Without the instruction's columns and constraints, the candidate's OpStack
-Table would have about 513,900 rows, below the predecessor's, computed from
+Table would have about 513,000 rows (521703 less twice the 4296 rows of the four parts above), below the predecessor's, computed from
 the profiles. The degradation of the row count is therefore caused by the
 instruction. So are the larger proof, whose opened rows carry the three
 columns at every first-round query, and the larger caching memory, whose
