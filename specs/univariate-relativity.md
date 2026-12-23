@@ -356,49 +356,70 @@ words of STIR do.
   each such obligation a round of its own. This costs more only when several
   obligations share a domain, and it spares the recursive verifier a search
   for the group of each obligation.
-- **Degree bound of a round.** The round's bound $B$ is the bound $d - m$ of
-  its quotient rounded up to a multiple of $\mathsf{k}$. Folding by $\mathsf{k}$
-  maps the polynomials of degree less than $\mathsf{k}\lceil B/\mathsf{k}\rceil$
-  to those of degree less than $\lceil B/\mathsf{k}\rceil$, so without rounding
-  the round would accept a combination of degree up to
-  $\mathsf{k}\lceil B/\mathsf{k}\rceil - 1$. A test caught this. Degree
-  correction to the rounded bound keeps a polynomial of too high degree too high.
+- **No folding.** The draft folded the quotient of an obligation by
+  $\mathsf{k}$ before committing to it on $D$, as a full round of STIR does.
+  Folding only lowers the degree, and the round only has to move the quotient
+  from $L$ to $D$. Without it, each query reads one row instead of
+  $\mathsf{k}$, and the round's degree bound is $B = d - m$ itself. The
+  condition $B \leqslant d_y$ replaces $B/\mathsf{k} \leqslant d_y$, so an
+  obligation of degree between $d_y$ and $\mathsf{k} d_y$ is now unsupported;
+  a larger $d_y$, by padding, would admit it. The degree correction of the
+  round's word costs $(d_y - B + t + \mathsf{s}) \varepsilon_\mathsf{fw}$, so an
+  obligation with $B$ close to $d_y$ costs little; with folding, the term was
+  at least about $(1 - 1/\mathsf{k}) d_y \varepsilon_\mathsf{fw}$.
+- **Overlapping domains.** Without folding, the queried points of $L$ themselves
+  become points of the quotient of $g$, so $L$ and $D$ must be disjoint, where
+  folding needed only $L^\mathsf{k}$ and $D$ disjoint. Two cosets with the same
+  offset meet if one length divides the other. An obligation about codewords on
+  the domain of another proof of Triton VM, with offset 7 and a length other
+  than $|D|$, is therefore unsupported.
+- **The combination of the columns.** The columns of an obligation are combined
+  with the powers of a challenge $\tau$ of their own, before degree correction,
+  and the obligations of the direct batch with the powers of $\theta_D$. With
+  one challenge for all columns of all direct obligations, the proof would have
+  needed the degree-correction lemma (STIR paper, Lemma 4.13) for tuples of
+  words with a common agreement set. With $\tau$, the proof applies correlated
+  agreement to the columns and then the argument for one word. An obligation
+  round samples only $\tau$: with no folding and $B = d - m$, a weight and a
+  degree correction there would change nothing.
 - **Parameters of an obligation round.** The round makes as many queries as
   `StirParameters::num_in_domain_queries` gives for the expansion factor
   $2^{\lfloor \log_2(|L|/B) \rfloor}$, and as many out-of-domain points as
   `StirParameters::num_ood_queries` gives for $g$ on $D$. The proof cannot
-  decide a group whose folded bound $B/\mathsf{k}$ is not larger than the number
-  of queries and out-of-domain points together, since the quotient of $g$ would
-  leave no degree; the prover and the verifier reject such an obligation as
-  unsupported. A round in which the prover sends the folded polynomial in the
-  clear, like STIR's final round, would remove this restriction.
+  decide an obligation whose bound $B$ is not larger than the number of queries
+  and out-of-domain points together, since the quotient of $g$ would leave no
+  degree; the prover and the verifier reject such an obligation as
+  unsupported.
 - **Well-formedness.** An obligation also needs fewer points than its degree
-  bound, $m < d$, so that its quotient has a positive degree bound.
+  bound, $m < d$, so that its quotient has a positive degree bound, distinct
+  points, since repeated points made the Rust verifier panic, and exactly $c m$
+  values.
+- **FRI.** The soundness argument batches into the code that the low-degree
+  test tests, and the implemented FRI tests a larger code. With FRI, prover and
+  verifier treat every obligation as unsupported.
 - **Columns.** Degree lowering adds one main and one auxiliary column on top of
   the new auxiliary column: 385 main and 96 auxiliary columns, 7 more weighted
   columns, not 3.
-- **Leaves.** The leaf of a committed word's Merkle tree is the value itself,
-  its three coefficients followed by two zeros, not its hash. The map is
-  injective, so the root binds the values as well. The recursive verifier
-  checks a path with `merkle_step` alone, without the sponge, which it needs
-  for the transcript in the middle of an obligation round.
+- **Leaves.** The leaf of a tree is the hash of a row, also for width 1 and for
+  the words $g$. Hashing overwrites the sponge, which the recursive verifier
+  needs for the transcript in the middle of an obligation round. So it records
+  the rows that the rounds read and authenticates them after the last
+  challenge, with the openings at the first-round queries.
 - **Domain length.** $|L| \leqslant 2^{31}$, so that the node indices of a tree
   over $L$ are below $2^{32}$, as `merkle_step` requires.
 - **Queries.** The queries of an obligation round are deduplicated in order of
   first occurrence, as in the recursive STIR verifier, so that neither
   verifier sorts them.
-- **Unsupported obligations.** The verifier also rejects an obligation whose
-  folded bound $B/\mathsf{k}$ exceeds $|D|$; without this check the plan
-  computed the logarithm of 0.
 - **Instruction order.** `WritePcs` is the last variant of `AnInstruction`. In
   the middle, it shifted the derived `Hash` of the later variants, and with it
   the fingerprints of tasm-lib's signed-off snippets.
 - **The recursive verifier.** `ObligationRounds` evaluates each quotient in
-  barycentric form, $\sum_i w_i (u - v_i)/(x - x_i)$, which equals
-  $(u - \mathsf{Ans}(x))/Z(x)$ and needs no interpolation, and folds a coset
-  the same way. It reads the numbers of queries and out-of-domain points from
-  tables computed by the Rust functions. A proof without obligations costs it a
-  few instructions per query.
+  barycentric form, $\sum_i w_i (U - V_i)/(x - x_i)$, where $U$ and $V_i$
+  combine a row and the prescribed values with the powers of $\tau$ by Horner's
+  rule. This equals the Rust verifier's quotient and needs no interpolation. It
+  reads the numbers of queries and out-of-domain points from tables computed by
+  the Rust functions. A proof without obligations costs it a few instructions
+  per query.
 
 ## Expected Effect on the Metrics
 
