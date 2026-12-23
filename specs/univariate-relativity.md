@@ -419,6 +419,30 @@ words of STIR do.
 - **Number of obligations.** A claim has at most $2^{16}$ obligations. The
   recursive verifier keeps per-obligation state in tables of fixed size, and a
   larger claim would overwrite one with another.
+- **Size of the proof.** The recursive verifier reads proof items of fewer than
+  $2^{22}$ words and proofs of fewer than $2^{26}$. The plan bounds the words
+  of each obligation's items and rejects a claim as unsupported unless each
+  bound is below $2^{22}$ and their sum at most $2^{25}$, so that both
+  verifiers accept the same proofs.
+- **Challenges outside the base field.** At the driver's request (2026-12-23),
+  this change removes every completeness error and every disagreement of the
+  two verifiers, including those of the protocol without obligations. Both
+  verifiers sample $\alpha$ until $\alpha^4 \notin \mathbb{F}$, and the
+  folding, out-of-domain and degree-correction challenges of STIR and the
+  out-of-domain points of the obligation rounds until they lie outside
+  $\mathbb{F}$, distinct. Every domain lies in $\mathbb{F}$, so no division
+  by the distance of a challenge from a domain point fails, and neither
+  verifier panics. The recursive verifier also squeezes its point $\gamma$
+  until $\gamma^\mathsf{k} \notin \mathbb{F}$ and $\gamma$ is no
+  out-of-domain point. Every bound for uniform challenges grows by a factor of
+  at most $1 + 2^{-116}$. The Rust verifier rejects $\log_2 N < 8$, as the
+  recursive verifier did already. Both verifiers check that an obligation's
+  points are distinct where the recursive verifier computes the barycentric
+  weights, and both authenticate the rows of the obligation rounds after the
+  last challenge, so they report the same error in every case. The ground rules
+  now state the soundness clause of agreement up to proofs that differ in the
+  digests of authentication structures, which the recursive verifier reads
+  from `NonDeterminism`.
 - **Instruction order.** `WritePcs` is the last variant of `AnInstruction`. In
   the middle, it shifted the derived `Hash` of the later variants, and with it
   the fingerprints of tasm-lib's signed-off snippets.
