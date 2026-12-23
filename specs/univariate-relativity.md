@@ -181,17 +181,19 @@ $x \in D$, so the verifier also opens every $g_b$ there, and the row of every
 direct obligation.
 
 **The obligation's domain.** Since $g$ lives on $D$, the domain $L$ of an
-obligation that is not direct need not equal $D$ or any domain of STIR. The one
-condition is the one that lets STIR omit its fill oracle (STIR paper,
-Remark 5.3): the queried points of $L$ become points of the quotient of $g$, so
-$L$ and $D$ must be disjoint. The verifier checks this and rejects an obligation
-that violates it. Both domains are cosets of subgroups of order a power of 2, so
-they are disjoint unless $o / 7$ has an order that is a power of 2, which the
-verifier decides with one exponentiation. An obligation about codewords on a
-subgroup ($o = 1$) always qualifies. An obligation about codewords on the domain
-of another proof of Triton VM ($o = 7$) qualifies only if that domain is $D$
-itself, as a direct obligation; on a domain of another length, the two cosets
-meet (see section [Found During Implementation](#found-during-implementation)).
+obligation that is not direct need not equal $D$ or any domain of STIR. The
+queried points of $L$ become points of the quotient of $g$, so $L$ and $D$ must
+be disjoint, the condition that lets STIR omit its fill oracle (STIR paper,
+Remark 5.3). The verifier makes them disjoint by *relabeling*: it reads the
+committed codewords as codewords on $o' \langle \omega_L \rangle$, the value
+at index $i$ as a value at $o' \omega_L^i$ instead of $o \omega_L^i$. With
+$\rho := o'/o$, the polynomial of a column becomes $P'(X) := P(X/\rho)$, the
+obligation's points become $\rho x_i$ and its values stay. The relabeled
+obligation holds if and only if the original does, at the same radius, and the
+root is the same, so relabeling is free. The verifier relabels a direct
+obligation to $o_D$ and every other one to $1$; $\langle \omega_L \rangle$
+and $D$ are disjoint because 7 generates $\mathbb{F}^\times$. An obligation is
+therefore direct if $|L| = |D|$ and $d - m \leqslant d_y$, whatever its offset.
 
 **A program without obligations** has no obligation round, $h_D = 0$, and $y' = y$. Its proof
 differs from today's only by the new auxiliary column and the encoding of the
@@ -370,9 +372,11 @@ words of STIR do.
 - **Overlapping domains.** Without folding, the queried points of $L$ themselves
   become points of the quotient of $g$, so $L$ and $D$ must be disjoint, where
   folding needed only $L^\mathsf{k}$ and $D$ disjoint. Two cosets with the same
-  offset meet if one length divides the other. An obligation about codewords on
-  the domain of another proof of Triton VM, with offset 7 and a length other
-  than $|D|$, is therefore unsupported.
+  offset meet if one length divides the other, so an obligation about codewords
+  on the domain of another proof of Triton VM was unsupported. The driver
+  proposed relabeling (paragraph *The obligation's domain*
+  above), which removes the condition: every obligation of the right length is
+  direct, and every other one is decided on a subgroup.
 - **The combination of the columns.** The columns of an obligation are combined
   with the powers of a challenge $\tau$ of their own, before degree correction,
   and the obligations of the direct batch with the powers of $\theta_D$. With
