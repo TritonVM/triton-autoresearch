@@ -1,0 +1,61 @@
+{
+  "name": "univariate-relativity",
+  "date": "2026-12-23",
+  "machine": "avorai-k48",
+  "rows": [
+    13,
+    14,
+    15
+  ],
+  "metrics": [
+    {
+      "metric": "TimeCaching",
+      "predecessor_1": 30.84,
+      "predecessor_2": 30.79,
+      "predecessor": 30.82,
+      "candidate": 31.13,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MemoryCaching",
+      "predecessor_1": 28.4,
+      "predecessor_2": 28.39,
+      "predecessor": 28.4,
+      "candidate": 28.69,
+      "classification": "degrades"
+    },
+    {
+      "metric": "TimeFrugal",
+      "predecessor_1": 32.58,
+      "predecessor_2": 33.09,
+      "predecessor": 32.84,
+      "candidate": 32.75,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MemoryFrugal",
+      "predecessor_1": 7.01,
+      "predecessor_2": 7.06,
+      "predecessor": 7.04,
+      "candidate": 7.1,
+      "classification": "neutral"
+    },
+    {
+      "metric": "MaxRowCount",
+      "predecessor_1": 518183,
+      "predecessor_2": 518183,
+      "predecessor": 518183,
+      "candidate": 521703,
+      "classification": "degrades"
+    },
+    {
+      "metric": "ProofSize",
+      "predecessor_1": 757408,
+      "predecessor_2": 757408,
+      "predecessor": 757408,
+      "candidate": 765576,
+      "classification": "degrades"
+    }
+  ],
+  "improves_performance": false
+}
