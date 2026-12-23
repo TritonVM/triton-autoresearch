@@ -98,7 +98,7 @@ An evaluation obligation is a tuple
 $$ \mathsf{C} = \bigl(\mathsf{root}, o, \log_2 |L|, d, c, (x_i)_{i < m}, (v_{i,l})_{i < m, l < c}\bigr) , $$
 
 with a Merkle root, the domain's offset and length, a degree bound $d$ with
-$d \leqslant |L|/2$, the width $c$, and $1 \leqslant m < d$ distinct points
+$d \leqslant |L|/2$, the width $c$, and $1 \leqslant m \leqslant d - 2$ distinct points
 $x_i \in \mathbb{E} \setminus L$ with the values $v_{i,l} \in \mathbb{E}$
 prescribed there. It states that the functions under $\mathsf{root}$ agree on a
 common set with the evaluations of polynomials $P_l$ of degree less than $d$
@@ -391,7 +391,9 @@ words of STIR do.
   degree; the prover and the verifier reject such an obligation as
   unsupported.
 - **Well-formedness.** An obligation also needs fewer points than its degree
-  bound, $m < d$, so that its quotient has a positive degree bound, distinct
+  bound by at least 2, $m \leqslant d - 2$, so that the code of its quotients is
+  more than the code of constants, for which the soundness bound of combining
+  columns is not defined, distinct
   points, since repeated points made the Rust verifier panic, and exactly $c m$
   values.
 - **FRI.** The soundness argument batches into the code that the low-degree
@@ -410,6 +412,9 @@ words of STIR do.
 - **Queries.** The queries of an obligation round are deduplicated in order of
   first occurrence, as in the recursive STIR verifier, so that neither
   verifier sorts them.
+- **Number of obligations.** A claim has at most $2^{16}$ obligations. The
+  recursive verifier keeps per-obligation state in tables of fixed size, and a
+  larger claim would overwrite one with another.
 - **Instruction order.** `WritePcs` is the last variant of `AnInstruction`. In
   the middle, it shifted the derived `Hash` of the later variants, and with it
   the fingerprints of tasm-lib's signed-off snippets.
