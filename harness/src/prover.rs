@@ -252,7 +252,8 @@ fn peak_rss_bytes() -> u64 {
 /// Build the harness binary without its default feature `no_profile`, so
 /// that triton-vm's prover profiler is compiled in, into
 /// `target/profiling/`, and return its path. The build uses the same
-/// toolchain, profile, `RUSTFLAGS` and feature `proof-hints` as this binary.
+/// toolchain, profile, `RUSTFLAGS` and features `proof-hints` and
+/// `plonk-air` as this binary.
 pub fn build_profiling_binary() -> PathBuf {
     eprintln!("building the harness with the prover profiler");
     let manifest_directory = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -266,12 +267,13 @@ pub fn build_profiling_binary() -> PathBuf {
         ])
         .arg(&target)
         // The profiling binary verifies with the same interface as this one.
-        .args(
-            cfg!(feature = "proof-hints")
-                .then_some(["--features", "proof-hints"])
-                .into_iter()
-                .flatten(),
-        )
+        .args(if cfg!(feature = "plonk-air") {
+            vec!["--features", "plonk-air"]
+        } else if cfg!(feature = "proof-hints") {
+            vec!["--features", "proof-hints"]
+        } else {
+            vec![]
+        })
         .current_dir(manifest_directory)
         .stdout(Stdio::null())
         .status()

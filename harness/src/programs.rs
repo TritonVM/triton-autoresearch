@@ -44,6 +44,20 @@
 //! what is measured: the same commit of the harness measures both sides of a
 //! change to the interface of `StarkVerify`, the predecessor without the
 //! feature and the candidate with it.
+//!
+//! # The feature `plonk-air`
+//!
+//! With the feature `plonk-air`, which implies `proof-hints`, the two-to-one
+//! verifier defers the AIR relation of both proofs: each `StarkVerify` takes
+//! a fourth argument, the address [`AIR_RECORD_ADDRESSES`]`[i]`, and writes
+//! the input of the AIR relation of its proof there instead of checking the
+//! relation. Then tasm-lib's `PlonkChecks` checks a PLONK proof that both
+//! relations hold, reading the records, and writes three evaluation
+//! obligations. The nondeterminism holds the PLONK proof: the two roots as
+//! secret input, after anything `StarkVerify` reads, the values in memory at
+//! [`PLONK_VALUES_ADDRESS`], and the witnesses of the obligations. The claim
+//! holds the obligations. The parameters of the PLONK proof come from
+//! [`plonk`]. The single verifier does not change.
 
 use tasm_lib::field;
 use tasm_lib::memory::FIRST_NON_DETERMINISTICALLY_INITIALIZED_MEMORY_ADDRESS;
@@ -52,6 +66,8 @@ use tasm_lib::prelude::Library;
 use tasm_lib::prelude::TasmObject;
 use tasm_lib::triton_vm::example_programs::FIBONACCI_SEQUENCE;
 use tasm_lib::triton_vm::prelude::*;
+#[cfg(feature = "plonk-air")]
+use tasm_lib::verifier::plonk::{checks::PlonkChecks, prover, prover::Circuit};
 use tasm_lib::verifier::stark_verify::StarkVerify;
 
 /// The addresses of the proof hints of the first and the second proof that a
@@ -60,6 +76,57 @@ use tasm_lib::verifier::stark_verify::StarkVerify;
 /// words for every padded height the harness proves.
 #[cfg(feature = "proof-hints")]
 pub const PROOF_HINTS_ADDRESSES: [u64; 2] = [1 << 30, 1 << 31];
+
+/// The addresses of the records of the AIR relations of the two proofs, and
+/// of the values of the PLONK proof, with the feature `plonk-air`. They lie
+/// in page 0 above the proof hints.
+#[cfg(feature = "plonk-air")]
+pub const AIR_RECORD_ADDRESSES: [u64; 2] = [3 << 30, (3 << 30) + (1 << 16)];
+#[cfg(feature = "plonk-air")]
+pub const PLONK_VALUES_ADDRESS: u64 = (3 << 30) + (2 << 16);
+
+/// The padded height of the proofs of the two-to-one verifier for which the
+/// obligations of its PLONK proof are direct: their domain is the domain of
+/// the low-degree test of a proof of this padded height. The workload has it.
+/// For another padded height, the obligations get rounds.
+#[cfg(feature = "plonk-air")]
+pub const PLONK_PADDED_HEIGHT: usize = 1 << 19;
+
+/// The parameters of the PLONK proof of the two-to-one verifier, with the
+/// feature `plonk-air`: the snippet `PlonkChecks`, whose root of the fixed
+/// polynomials takes a low-degree extension, and the circuit. Computed once.
+#[cfg(feature = "plonk-air")]
+pub fn plonk() -> &'static (PlonkChecks, Circuit) {
+    static PLONK: std::sync::OnceLock<(PlonkChecks, Circuit)> = std::sync::OnceLock::new();
+    PLONK.get_or_init(|| {
+        let log2_n = 14;
+        let circuit = Circuit::new(log2_n);
+        let stark = Stark::default();
+        let ldt = stark.ldt(PLONK_PADDED_HEIGHT).unwrap();
+        let domain = ldt.initial_domain();
+        let mut snippet = PlonkChecks {
+            log2_n,
+            log2_domain_length: domain.len().ilog2(),
+            domain_offset: domain.offset(),
+            degree_bound_dy: stark.ldt_degree_bound(&*ldt).try_into().unwrap(),
+            root_p: Digest::default(),
+        };
+        snippet.root_p = prover::fixed_root(&snippet, &circuit);
+        (snippet, circuit)
+    })
+}
+
+/// The instructions that push the address of the record of the AIR relation
+/// of the `i`-th proof, with the feature `plonk-air`; none without it.
+fn push_air_record_address(i: usize) -> Vec<LabelledInstruction> {
+    #[cfg(feature = "plonk-air")]
+    return triton_asm!(push {AIR_RECORD_ADDRESSES[i]});
+    #[cfg(not(feature = "plonk-air"))]
+    {
+        let _ = i;
+        vec![]
+    }
+}
 
 /// The instructions that push the address of the proof hints of the `i`-th
 /// proof, with the feature `proof-hints`; none without it.
@@ -267,9 +334,22 @@ pub struct TwoToOneVerifierWitness {
 impl TritonProgram for TwoToOneVerifier {
     fn library_and_code(&self) -> (Library, Vec<LabelledInstruction>) {
         let mut library = Library::new();
-        let stark_verify = library.import(Box::new(StarkVerify::new_with_dynamic_layout(
-            Stark::default(),
-        )));
+        let stark_verify = StarkVerify::new_with_dynamic_layout(Stark::default());
+        #[cfg(feature = "plonk-air")]
+        let stark_verify = stark_verify.deferring_air();
+        let stark_verify = library.import(Box::new(stark_verify));
+        #[cfg(feature = "plonk-air")]
+        let check_air = {
+            let plonk_checks = library.import(Box::new(plonk().0.clone()));
+            triton_asm!(
+                push {AIR_RECORD_ADDRESSES[0]}
+                push {AIR_RECORD_ADDRESSES[1]}
+                push {PLONK_VALUES_ADDRESS}
+                call {plonk_checks}
+            )
+        };
+        #[cfg(not(feature = "plonk-air"))]
+        let check_air: Vec<LabelledInstruction> = vec![];
         let claim_1 = field!(TwoToOneVerifierWitness::claim_1);
         let proof_1 = field!(TwoToOneVerifierWitness::proof_1);
         let claim_2 = field!(TwoToOneVerifierWitness::claim_2);
@@ -282,7 +362,8 @@ impl TritonProgram for TwoToOneVerifier {
             dup 0 {&claim_1}
             dup 1 {&proof_1}
             {&push_proof_hints_address(0)}
-            // _ *witness *claim_1 *proof_1 [*proof_hints_1]
+            {&push_air_record_address(0)}
+            // _ *witness *claim_1 *proof_1 [*proof_hints_1] [*air_record_1]
 
             call {stark_verify}
             // _ *witness
@@ -290,9 +371,13 @@ impl TritonProgram for TwoToOneVerifier {
             dup 0 {&claim_2}
             dup 1 {&proof_2}
             {&push_proof_hints_address(1)}
-            // _ *witness *claim_2 *proof_2 [*proof_hints_2]
+            {&push_air_record_address(1)}
+            // _ *witness *claim_2 *proof_2 [*proof_hints_2] [*air_record_2]
 
             call {stark_verify}
+            // _ *witness
+
+            {&check_air}
             // _ *witness
 
             halt
@@ -308,12 +393,63 @@ impl SecretWitness for TwoToOneVerifierWitness {
         TwoToOneVerifier.program()
     }
 
+    #[cfg(feature = "plonk-air")]
+    fn claim(&self) -> Claim {
+        let (snippet, _) = plonk();
+        let obligations = self
+            .plonk_proof()
+            .witnesses
+            .iter()
+            .map(|w| {
+                let num_points = u32::try_from(w.points.len()).unwrap();
+                w.obligation(snippet.degree_bound_dy + num_points).unwrap()
+            })
+            .collect();
+        Claim::about_program(&self.program()).with_obligations(obligations)
+    }
+
     fn nondeterminism(&self) -> NonDeterminism {
         let pairs = [
             (&self.claim_1, &self.proof_1),
             (&self.claim_2, &self.proof_2),
         ];
-        verifier_nondeterminism(self, &pairs)
+        let nondeterminism = verifier_nondeterminism(self, &pairs);
+        #[cfg(feature = "plonk-air")]
+        let nondeterminism = {
+            let mut nondeterminism = nondeterminism;
+            let proof = self.plonk_proof();
+            nondeterminism.individual_tokens.extend(proof.tokens());
+            for (i, value) in proof.values.iter().enumerate() {
+                for (k, &c) in value.coefficients.iter().enumerate() {
+                    let address = PLONK_VALUES_ADDRESS + 3 * i as u64 + k as u64;
+                    nondeterminism.ram.insert(bfe!(address), c);
+                }
+            }
+            nondeterminism.with_obligations(proof.witnesses.to_vec())
+        };
+        nondeterminism
+    }
+}
+
+#[cfg(feature = "plonk-air")]
+impl TwoToOneVerifierWitness {
+    /// The PLONK proof that the AIR relations of both proofs hold, with the
+    /// blinding drawn from the seed of [`crate::prover::SEED`].
+    pub fn plonk_proof(&self) -> prover::PlonkProof {
+        use tasm_lib::verifier::plonk::air_inputs::AirInputs;
+        let (snippet, circuit) = plonk();
+        let stark = Stark::default();
+        let inputs = [
+            (&self.claim_1, &self.proof_1),
+            (&self.claim_2, &self.proof_2),
+        ]
+        .map(|(claim, proof)| AirInputs::of(&stark, claim, proof).unwrap());
+        prover::prove(
+            snippet,
+            circuit,
+            [&inputs[0], &inputs[1]],
+            crate::prover::SEED,
+        )
     }
 }
 
@@ -435,5 +571,32 @@ mod tests {
             witness.nondeterminism(),
         )
         .unwrap();
+    }
+
+    /// With the feature `plonk-air`, the two-to-one verifier writes the
+    /// obligations of its claim.
+    #[cfg(feature = "plonk-air")]
+    #[test]
+    fn two_to_one_verifier_writes_the_obligations_of_its_claim() {
+        use tasm_lib::triton_vm::obligation::Obligation;
+        let first = proven_base_claim();
+        let second = {
+            let job = ProverJob::from(&BaseWitness { n: 11 });
+            let (proof, _) = job.prove();
+            ProvenClaim {
+                claim: job.claim,
+                proof,
+            }
+        };
+        let witness = TwoToOneVerifierWitness::pair(&first, &second);
+        let mut vm = VMState::new(
+            witness.program(),
+            witness.standard_input(),
+            witness.nondeterminism(),
+        );
+        vm.run().unwrap();
+        let claim = witness.claim();
+        assert_eq!(3, claim.obligations.len());
+        assert_eq!(Obligation::stream(&claim.obligations), vm.obligation_stream);
     }
 }

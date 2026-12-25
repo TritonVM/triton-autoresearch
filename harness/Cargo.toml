@@ -26,6 +26,9 @@ default = ["no_profile"]
 no_profile = ["triton-vm/no_profile"]
 # For a `StarkVerify` with the argument `*proof_hints`; see module `programs`.
 proof-hints = []
+# For a two-to-one verifier that proves the AIR relations of both proofs with
+# PLONK; see module `programs`.
+plonk-air = ["proof-hints"]
 
 # Every crate builds against the side-by-side clones, never against crates.io.
 [patch.crates-io]

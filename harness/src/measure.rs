@@ -135,7 +135,10 @@ pub fn measure(alias: &str) -> Result<(), String> {
     extend_chain(&mut chain, j, &prover);
     extend_chain(&mut other_chain, j, &prover);
     let heights = |chain: &[ProvenClaim]| -> Vec<usize> {
-        chain.iter().map(|p| p.proof.padded_height().unwrap()).collect()
+        chain
+            .iter()
+            .map(|p| p.proof.padded_height().unwrap())
+            .collect()
     };
     eprintln!(
         "base input {}, j = {j}, padded heights of the chains {:?} and {:?}",
