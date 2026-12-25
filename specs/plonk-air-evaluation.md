@@ -1,10 +1,12 @@
 # PLONK for the Evaluation of the AIR
 
-*Exploratory draft of 2026-12-25, for idea I19.* Implemented are the checks
-of $V_2$ at $\zeta$ and three measuring tools (section
-[Measurements](#measurements)); the circuit and its prover are not. Section
-[Open Items](#open-items) lists what is not settled, and section
-[Questions for the Driver](#questions-for-the-driver) what needs a decision.
+*Specification of idea I19, 2026-12-26.* Implemented on the branches
+`plonk-air-evaluation` of triton-vm, tasm-lib and this repository (section
+[Implementation](#implementation)). The proof of soundness, the bound on the
+completeness error and the argument for zero-knowledge are in the
+documentation of tasm-lib's module `verifier::plonk`,
+`tasm-lib:tasm-lib/src/verifier/plonk.md`; this page summarizes them.
+Section [Open Items](#open-items) lists what is not settled.
 
 ## Source
 
@@ -52,20 +54,23 @@ the verifier knows the following elements of $\mathbb{E}$:
 - the out-of-domain rows: the main and the auxiliary row at the
   out-of-domain point $z$ and at $z\omega_\mathsf{trace}$, 385 + 96 + 385 +
   96 = 962 elements;
-- the challenges of round 2;
+- the challenges of round 2, 65 elements;
 - the quotient weight $\alpha$;
 - the inverses of the four zerofiers (initial, consistency, transition,
   terminal) at $z$;
 - the out-of-domain value $Q$ of the quotient, which the verifier computes
   from the out-of-domain quotient segments.
 
-Call this list the *input* $\mathbf{x}(\pi)$ of $\pi$. The *AIR relation*
+Call this list of 1,033 elements the *input* $\mathbf{x}(\pi)$ of $\pi$.
+The counts are `MasterMainTable::NUM_COLUMNS`, `MasterAuxTable::NUM_COLUMNS`
+and `Challenges::COUNT` at the branch, as `air_inputs.rs` uses them. The *AIR relation*
 holds for $\mathbf{x}$ if
 
-$$ \sum_{c < 625} \alpha^{624 - c} \, C_c(\text{rows}, \text{challenges}) \, Z^{-1}_{\mathsf{type}(c)} = Q , $$
+$$ \sum_{c < 625} \alpha^{c} \, C_c(\text{rows}, \text{challenges}) \, Z^{-1}_{\mathsf{type}(c)} = Q , $$
 
 where $C_0, \ldots, C_{624}$ are the constraints of the AIR after degree
-lowering, in the order of the recursive verifier, and
+lowering, in the order of `MasterAuxTable`'s evaluation functions (initial,
+consistency, transition, terminal), and
 $Z^{-1}_{\mathsf{type}(c)}$ is the inverse zerofier of the type of $C_c$.
 This is the check that the recursive verifier performs today, in
 `air_constraint_evaluation`, `divide_out_zerofiers` and
@@ -79,42 +84,49 @@ The circuit $\mathcal{C}$ evaluates the left side of the AIR relation minus
 $Q$ and requires the result to be zero. It is compiled from the same
 multicircuit from which `triton-vm/build.rs` generates the Rust and the tasm
 evaluation of the constraints: `Constraints::all()` after
-`lower_to_target_degree_through_substitutions`.
+`lower_to_target_degree_through_substitutions`. The build script writes that
+multicircuit as the static list `triton_vm::air_circuit::AIR_CIRCUIT` of nodes
+in static single-assignment form, and `tasm-lib`'s `plonk::prover::Circuit`
+compiles the list into gates.
 
 **Gates.** Each row of $\mathcal{C}$ is one gate of PLONK,
 
 $$ q_M a b + q_L a + q_R b + q_O c + q_C = 0 , $$
 
-with selectors in $\mathbb{F}$. Every node of the multicircuit with two
-non-constant operands becomes one gate. A node that multiplies by a constant
-or adds a constant is folded into the selectors of the gate that consumes
-it, unless more than one gate consumes it. The multicircuit has no constant
-in $\mathbb{E} \setminus \mathbb{F}$, so all selectors lie in $\mathbb{F}$.
+with selectors in $\mathbb{F}$. Each node becomes an affine form
+$\kappa v + c$ of at most one variable $v$, with $\kappa, c \in \mathbb{F}$.
+A sum or a product with a constant, and a sum of two forms of the same
+variable, give a new form and no gate. A sum of two forms of distinct
+variables, and a product of two forms that both have a variable, give one
+gate, whose output is a new variable. The multicircuit has no constant in
+$\mathbb{E} \setminus \mathbb{F}$, so all selectors lie in $\mathbb{F}$.
+The sum with the powers of $\alpha$ is Horner's rule at $\alpha$ within each
+type of constraint, two gates per constraint, then a product with the
+inverse zerofier of the type and with $\alpha^{s_T}$, for $s_T$ the index of
+the first constraint of type $T$. The last two gates state that the result is
+0 and that a variable *zero* is 0.
 
-**Inputs.** The first rows of $\mathcal{C}$ hold the input, three elements
-per row in $a$, $b$ and $c$, with $q_\mathsf{in} = 1$ and all gate selectors
-0. The input is laid out in the order in which it lies in the memory of the
-recursive verifier, so that the verifier can process it with `x_horner3`.
+**Inputs.** The first $m = 345$ rows hold the $N' = 1034$ inputs: the
+input of the AIR relation followed by the *blinder* of section
+[Zero-Knowledge](#zero-knowledge), three elements per row in $a$, $b$ and
+$c$, with $q_\mathsf{in} = 1$ and all gate selectors 0. The input is laid
+out in the order in which it lies in the memory of the recursive verifier,
+so that the verifier can process it with `x_horner3`. The one cell beyond
+the inputs holds the variable zero. Without it, that cell would be free, and
+its term $r^{N' j + N'}$ in the input accumulator would be the term of input
+0 of copy $j + 1$: a prover could change that input and cancel the
+difference in the free cell.
 
-**Size.** Counted by the example `air_circuit_size` (section
-[Measurements](#measurements)):
-
-| Part | Count |
-| :--- | ---: |
-| Constraints after degree lowering | 625 |
-| Multiplications of two non-constant nodes | 2,830 |
-| Additions of two non-constant nodes | 3,829 |
-| Operations with a constant, consumed by one gate (folded) | 1,496 |
-| Operations with a constant, consumed by more than one gate | 155 |
-| Distinct out-of-domain values used: current main, current aux, next main, next aux | 385, 95, 125, 50 |
-| Distinct challenges used | 65 |
-
-With two gates per constraint for the sum with the powers of $\alpha$, and
-one input row per three inputs, $\mathcal{C}$ has about
-$2830 + 3829 + 155 + 2 \cdot 625 + \lceil 1033/3 \rceil \approx 8{,}400$ rows,
-so $n = 2^{14}$. The number of rows hardly
-matters for cost, since every committed word lives on $D$ (section
-[Expected Effect on the Metrics](#expected-effect-on-the-metrics)).
+**Size.** The test `gates_and_wiring_hold_on_random_inputs_that_satisfy_nothing`
+of `tasm-lib:tasm-lib/src/verifier/plonk/prover.rs` prints: 345 input rows and
+7,947 gates, 8,292 rows, so $n = 2^{14}$. The test
+`print_size_of_air_circuit` of `triton-vm:triton-vm/src/air_circuit.rs`
+counts the nodes of `AIR_CIRCUIT`: 9,562 nodes, of which 4,259 additions,
+4,051 multiplications, 190 constants in $\mathbb{F}$, 106 challenges and 956
+columns of the out-of-domain rows; the 625 constraints split into 89
+initial, 97 consistency, 415 transition and 24 terminal constraints. The
+number of rows hardly matters for cost, since every committed word lives on
+$D$ (section [Expected Effect on the Metrics](#expected-effect-on-the-metrics)).
 
 ## Several Evaluations of the AIR
 
@@ -150,7 +162,9 @@ verifier squeezed right after absorbing the out-of-domain quotient segments.
 Those weights depend on the inner transcript up to that point, and the input
 $\mathbf{x}(\pi)$ is a function of that transcript and the claim. This binds
 the PLONK challenges to the statement at the cost of two absorptions, instead
-of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
+of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$. The sponge then
+absorbs the blinders $b_0, b_1$ of the two copies, which the prover supplies
+in memory, so that they are fixed before $r$.
 
 1. **Wires.** The prover commits to $W$ under one root. $V_2$ reads
    the root from `NonDeterminism`, absorbs it, and squeezes $\beta$,
@@ -165,13 +179,14 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
      for $j < k$ and $w \in \{a, b, c\}$.
    - $s$ is the *input accumulator*: $s(\omega^0) = 0$, and for every row
      $x \neq \omega^{n-1}$,
-     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^3 - 1) s(x) + \sum_{j<k} r^{Nj} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$,
-     where $N$ is the number of inputs of one copy. Let
-     $x_{j,0}, \ldots, x_{j,N-1}$ be the inputs of copy $j$, followed by
-     zeros up to $3m$ for $m = \lceil N/3 \rceil$ input rows; input row
-     $i < m$ holds $x_{j,3(m-1-i)+2}$, $x_{j,3(m-1-i)+1}$ and
+     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^3 - 1) s(x) + \sum_{j<k} r^{N'j} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$,
+     where $N' = 1034$ is the number of inputs of one copy, the input of
+     the AIR relation and the blinder $b_j$. Let
+     $x_{j,0}, \ldots, x_{j,N'-1}$ be the inputs of copy $j$, followed by
+     the variable zero up to $3m$ for $m = \lceil N'/3 \rceil$ input rows;
+     input row $i < m$ holds $x_{j,3(m-1-i)+2}$, $x_{j,3(m-1-i)+1}$ and
      $x_{j,3(m-1-i)}$ in $a_j$, $b_j$ and $c_j$. Then
-     $s(\omega^{n-1}) = \sum_{j<k} r^{Nj} \sum_{t<N} x_{j,t} r^t$, the
+     $s(\omega^{n-1}) = \sum_{j<k} r^{N'j} \sum_{t<N'} x_{j,t} r^t$, the
      value of Horner's rule at $r$ over the inputs of all copies one after
      the other, and $s(\omega^{n-1}) = v$ ties it to the value $v$ that $V_2$
      computes from the inputs it knows.
@@ -184,7 +199,7 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
      $t_C := C / (X^n - 1)$.
 3. **Values.** The prover sends $W$, $Z$ and $\mathsf{P}$ at $\zeta$, and
    $Z$ at $\zeta\omega$. $V_2$ computes $v$ with `x_horner3`, one step per
-   three inputs, over the inputs of copy $k-1$ down to copy 0, and $r^N$,
+   three inputs, over the inputs of copy $k-1$ down to copy 0, and $r^{N'}$,
    $L_0(\zeta)$, $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks
    $C(\zeta) = t_C(\zeta) (\zeta^n - 1)$ for each of the six constraints.
 4. **Obligations.** $V_2$ writes three evaluation obligations with
@@ -232,15 +247,18 @@ uses $|D| = 2^{22}$.
 The circuit is compiled from `Constraints::all()`, so a change of the AIR
 changes the circuit with no manual step. Concretely:
 
-- A third backend of `triton-constraint-builder`, next to `RustBackend` and
-  `TasmBackend`, emits the gates, the wiring and the input layout of
-  $\mathcal{C}$. `triton-vm/build.rs` writes them next to
-  `evaluate_constraints.rs` and `tasm_constraints.rs`.
-- The Rust side computes $\mathsf{P}$ for given $|D|$, and its root, once
-  per process; with the copies side by side, $\mathsf{P}$ does not depend on
-  $k$. The tasm generator of $V_2$ reads the root from there when it builds
-  the program, as it reads other constants of triton-vm. It costs a
-  low-degree extension of nine columns onto $D$ and one Merkle tree.
+- `CircuitBackend::air_circuit_code` of `triton-constraint-builder` writes
+  the multicircuit as a list of nodes, and `triton-vm/build.rs` writes it
+  next to `evaluate_constraints.rs` and `tasm_constraints.rs`, as
+  `AIR_CIRCUIT`. A test of `air_circuit.rs` evaluates it on random rows and
+  compares it with `MasterAuxTable`'s evaluation functions.
+- `plonk::prover::Circuit::new` of tasm-lib compiles `AIR_CIRCUIT` into the
+  gates, the wiring and the input layout of $\mathcal{C}$, and
+  `plonk::prover::fixed_root` computes the root of $\mathsf{P}$ for given
+  $|D|$; with the copies side by side, $\mathsf{P}$ does not depend on $k$.
+  The harness computes both once per process (`programs::plonk`), which costs
+  a low-degree extension of nine columns onto $D$ and one Merkle tree, and
+  builds $V_2$ with the root.
 - The verifier code in tasm does not depend on the circuit except through
   $n$, the number of inputs, the root of $\mathsf{P}$, and the layout of the
   input in memory. All four are generated.
@@ -251,11 +269,15 @@ removes columns or challenges, and that changes $n$ and the number of
 
 ## Measurements
 
-Three tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
+The design was chosen with the following tools, before the circuit and its
+prover existed. The commits named in this section and the next lie on the
+branch `plonk-air-evaluation-exploration` of tasm-lib, which was not
+published; the test `profile_plonk_shaped_direct_obligations` and the
+snippet `PlonkChecks` are on `plonk-air-evaluation` as well, and the cheaper
+verifier of obligations is the change of its own pull request. The
+measurement of the implementation is in the report of section
+[Implementation](#implementation).
 
-- triton-vm, example `air_circuit_size` of `triton-constraint-builder`:
-  counts the nodes of the multicircuit after degree lowering, by kind. The
-  table of section [The Circuit](#the-circuit) comes from it.
 - tasm-lib, test `profile_plonk_shaped_direct_obligations` (ignored by
   default): proves a program that writes direct obligations of the shapes
   of step 4, and the same program writing to standard output instead, and
@@ -267,8 +289,8 @@ Three tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
   $\mathsf{P}$, of widths $3k, 8, 9$. The tuples are at $\zeta$, and
   $(z, s)$ or $Z$ also at a second point. The proof has $\log_2 |D| = 15$ and
   84 first-round queries.
-- tasm-lib, snippet `PlonkChecks` (commit 7e7956f1), the checks of $V_2$
-  for $k = 2$: steps 1 to 4 of section [The IOP](#the-iop) on the side of
+- tasm-lib, snippet `PlonkChecks` (commit 7e7956f1, before the records
+  and the blinders), the checks of $V_2$ for $k = 2$: steps 1 to 4 of section [The IOP](#the-iop) on the side of
   $V_2$. Its tests check that honest values pass and give the obligations
   that `Obligation::stream` encodes, and that each value that a check reads
   and each of four inputs, when changed, makes it fail. The ignored test
@@ -433,51 +455,66 @@ The authentication paths grow with the depth.
 
 ## Soundness
 
-*Sketch.* Let the obligations of $\pi_{j+1}$ hold, as decided by its
-low-degree test. Each obligation then gives polynomials within the radius
-that take the prescribed values; in the proven regime there may be several
-such lists of polynomials. $\zeta$ is sampled after all three roots, so a
-union bound over the lists of the three committed tuples, of sizes at most
-$\ell$ each, covers the choice; $\mathsf{P}$ is fixed and honest, so its
-polynomials are unique. For each choice, the terms are those of PLONK over
-$\mathbb{E}$:
+The documentation of tasm-lib's module `verifier::plonk` proves it; this is
+its statement. Suppose $V_2$ halts, the three obligations it writes hold at
+the radius $\delta$ of the chapter Obligation Soundness, and the prover has
+found no collision of Tip5. Then both inputs satisfy the AIR relation,
+except with probability $\varepsilon_1$ over $\beta, \gamma, r$ and
+$\varepsilon_2$ over $\zeta$:
 
-- **Input binding.** If the wires on the input rows differ from the input,
-  Horner's rule at $r$ is a polynomial in $r$ of degree less than
-  $2 \cdot 1035$, so the error is about $2^{11}/|\mathbb{E}|$.
-  $r$ is sampled after the wires.
-- **Permutation.** As in PLONK, about $3kn/|\mathbb{E}|$ for $\beta$ and
-  $\gamma$.
-- **Batching the gates with $r$.** $k$ gate polynomials, $(k - 1)/|\mathbb{E}|$; $r$ is sampled after $W$.
-- **The identity at $\zeta$.** Degree about $4 d_y$, so about
-  $2^{21}/|\mathbb{E}|$ at the workload.
+$$ \varepsilon_1 = \ell_W \frac{9kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y + 1}{|\mathbb{E}|} , $$
 
-With $|\mathbb{E}| \approx 2^{192}$, all terms together with a factor
-$\ell^3$ stay below $2^{-150}$ for any list size the chapter Soundness
-admits. The relation that $\pi_{j+1}$ attests grows: $V_2$ accepts the inner
-proofs only if the AIR relation holds for both inputs, up to these errors and
-those of the obligations.
+where $\ell_W, \ell_Z \leqslant \ell$ bound the number of witnesses of the
+obligations of $W$ and $Z$. The fixed tuple $\mathsf{P}$ has one witness,
+since it is an exact codeword and $(1 - \delta)|D| > d_y + 1$ in both
+regimes. The terms of $\varepsilon_1$ are the wiring ($9kn$: $6kn$ for a
+vanishing factor of the accumulator, $3kn$ for the product identity), the
+batching of the gates with $r$ ($k - 1$), and the binding of the inputs
+($kN' - 1$). At the workload, $k = 2$, $n = 2^{14}$, $N' = 1034$ and
+$d_y = 2^{20}$; with $\log_2 \ell = 20.10$ at padded height $2^{19}$ in the
+proven regime, computed by `Params::optimal` of
+`triton-vm:triton-vm/src/stark/soundness_doc.rs`,
+$\log_2 \varepsilon_1 = -153.72$ and $\log_2 \varepsilon_2 = -128.99$; in
+the conjectured regime, with $\log_2 \ell = 19.40$, $-154.42$ and $-130.39$.
+Both lie below the round-by-round error of the proof of $V_2$, $2^{-84}$ in
+the proven regime.
+
+This changes no round of the IOP of Triton VM and no constant of the chapter
+Soundness: $\lambda$ stays 80 in the proven and 136.31 in the conjectured
+regime. What changes is the relation that a proof of $V_2$ attests: $V_2$
+accepts the inner proofs if the AIR relation holds for both inputs, up to
+the errors above, given that the obligations of its claim hold, and the proof
+of $V_2$ decides them with the error of the chapter Obligation Soundness.
+The same documentation extends the agreement of the verifiers to $V_2$.
 
 ## Completeness
 
-The honest prover fails only if a factor $w + \beta\sigma + \gamma$ of the
-permutation accumulator vanishes, at most $3kn \cdot 2/|\mathbb{E}|$ over
-$\beta$ and $\gamma$, or if $\zeta$ or $\zeta\omega$ lies in $H$ or $D$,
-which sampling outside $\mathbb{F}$ excludes. The chapter Completeness gains
-the first term, or $V_2$ squeezes $\beta, \gamma$ again until no factor
-vanishes, as it does for other challenges.
+The honest prover fails if a factor $w + \beta \delta^j \sigma_w + \gamma$ of
+the permutation accumulator is 0, with probability at most $3kn/|\mathbb{E}|$;
+$V_2$ inverts $\zeta - 1$ and $\zeta - \omega^{n-1}$, which fails with
+probability at most $2/|\mathbb{E}|$; and the obligations are not well formed
+if $\zeta \in \mathbb{F}$, with probability $1/p^2$. In total at most
+$(3kn + 2)/|\mathbb{E}| + 1/p^2 < 2^{-127}$, so
+$\log_2 \varepsilon_\mathsf{C}$ of Triton VM stays below $-80$.
 
 ## Zero-Knowledge
 
-The outer proof reveals each committed tuple at every first-round query of
-$\pi_{j+1}$ and at the points of its obligation. The wires hold values
-computed from the inner proofs, which are secret input of $V_2$. So $W$, $z$ and
-$s$ get random multiples of $X^n - 1$ of degree at least the number of
-revealed evaluations, as PLONK and the trace randomizers of Triton VM do.
-The quotients cannot be blinded that way; PLONK splits its quotient into
-pieces with random offsets that cancel, and here the pieces would share the
-root of $Z$. The chapter
-Zero-Knowledge needs a section for this.
+The proof of $V_2$ reveals, about the committed polynomials, the values of
+the obligations, which are part of its claim, and the rows at its $t_0 = 84$
+first-round queries. The prover adds to each wire, and to $z$ and $s$, a
+multiple $b \cdot Z_H$ with $b$ uniform of degree less than 171. A wire is
+revealed at most at $t_0 + 1$ points, and $z$ and $s$ are determined at most
+at $2t_0 + 2 = 170$ points, $x$ and $\omega x$ for the queries and $\zeta$,
+$\zeta\omega$, all outside $H$, so their values there are uniform. The
+quotients at a revealed point are functions of these values, of $\mathsf{P}$,
+of the challenges, and, for $t_{s,2}$, of $v$. Without blinders, $s(\zeta)$
+and $t_{s,2}(\zeta)$ in the claim would determine $v$, a function of the
+secret inputs; each copy therefore takes one more input, a uniform blinder
+$b_j$, absorbed before $r$, and $v$ holds $r^{N'-1} b_0 + r^{2N'-1} b_1$,
+which makes it uniform. The chapter Zero-Knowledge of triton-vm does not
+treat obligations; the argument assumes that the proof of $V_2$ reveals the
+committed words of a direct obligation only at its first-round queries
+(open item 3).
 
 ## Alternatives Considered
 
@@ -496,23 +533,25 @@ Zero-Knowledge needs a section for this.
   rows of $\mathcal{C}$, but rows cost almost nothing here, and a rotation of
   the wires adds the point $\zeta\omega$ to their obligation.
 
+## Implementation
+
+| Repository | Branch | Commits |
+| :--- | :--- | :--- |
+| triton-vm | `plonk-air-evaluation`, on `univariate-relativity` | `af1efc67` `Stark::trace_domain_len`; `59ec58e5` `air_circuit::AIR_CIRCUIT` |
+| tasm-lib | `plonk-air-evaluation`, on `cheaper-obligation-verifier` | `6005c32a` the profile of section [Measurements](#measurements); `5da06249` `PlonkChecks`; `72814d0e` `StarkVerify::deferring_air` and `plonk::air_inputs`; `c13f74eb` `PlonkChecks` reads the records; `6d84d023` the circuit and the prover; `2e8a12e1` the variable zero; `f9161050` the blinders; `dcd0194b` the documentation |
+| triton-autoresearch | `plonk-air-evaluation` | the feature `plonk-air` of the harness and this specification |
+
+The report `reports/2026-12-26-plonk-air-evaluation.md` measures the
+candidate, univariate relativity with the cheaper verifier of obligations
+and this change, against the predecessor of univariate relativity.
+
 ## Open Items
 
-1. Locators in the PLONK paper for the permutation argument, the protocol,
-   and the blinding of the quotient, checked against the linked version.
-2. The circuit and its prover: the third backend of section
-   [Changes of the AIR](#changes-of-the-air), and a proof of $V_2$ with the
-   obligations, to measure the prover.
-3. The prover's memory for the three trees: whether they are held at the
-   peak, and whether the frugal path can drop and rebuild them.
-4. The zero-knowledge argument for the quotients and the degrees of the blinding.
-5. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
+1. The prover's memory for the three trees: whether the frugal path can drop
+   and rebuild them.
+2. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
    columns, which the obligation format stores as nine elements of
    $\mathbb{E}$, 27 words per row instead of 9.
-
-## Questions for the Driver
-
-1. Answered: six committed polynomials for one evaluation, $3k + 3$ for $k$.
-2. Answered: the copies lie side by side.
-3. Should the cheaper verifier of direct obligations go on as its own
-   change? It benefits every use of obligations.
+3. The chapter Zero-Knowledge of triton-vm does not treat obligations, and
+   obligations that are not direct get rounds that reveal more points than
+   the blinding covers.
