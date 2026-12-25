@@ -29,9 +29,11 @@ bound of its batched DEEP word, and $V_2$ is the two-to-one verifier.
 | :--- | :--- |
 | $k$ | The number of evaluations of the AIR that one PLONK proof covers; $k = 2$ in $V_2$ |
 | $\mathcal{C}$ | The circuit of one evaluation of the AIR (section [The Circuit](#the-circuit)) |
-| $n_1$, $n$ | The number of rows of $\mathcal{C}$, and $n := k n_1$, both powers of 2 |
+| $n$ | The number of rows of $\mathcal{C}$, a power of 2, the same for every $k$ |
 | $H$ | The subgroup of $\mathbb{F}^\times$ of order $n$, with generator $\omega$ |
-| $a, b, c$ | The wire polynomials |
+| $a_j, b_j, c_j$ | The wire polynomials of copy $j < k$ of $\mathcal{C}$ |
+| $W$ | The wire tuple $(a_0, b_0, c_0, \ldots, a_{k-1}, b_{k-1}, c_{k-1})$ |
+| $\mu_a, \mu_b, \mu_c, \delta$ | Elements of $\mathbb{F}^\times$ such that the $3k$ elements $\mu_w \delta^j$ lie in distinct cosets of $H$ |
 | $z$, $s$ | The permutation accumulator and the input accumulator |
 | $t$ | The quotient polynomial |
 | $\mathsf{P}$ | The tuple of the nine fixed polynomials $q_M, q_L, q_R, q_O, q_C, q_\mathsf{in}, \sigma_a, \sigma_b, \sigma_c$ |
@@ -109,23 +111,34 @@ recursive verifier, so that the verifier can process it with `x_horner3`.
 With two gates per constraint for the sum with the powers of $\alpha$, and
 one input row per three inputs, $\mathcal{C}$ has about
 $2830 + 3829 + 155 + 2 \cdot 625 + \lceil 1033/3 \rceil \approx 8{,}400$ rows,
-so $n_1 = 2^{14}$ and, for $k = 2$, $n = 2^{15}$. The number of rows hardly
+so $n = 2^{14}$. The number of rows hardly
 matters for cost, since every committed word lives on $D$ (section
 [Expected Effect on the Metrics](#expected-effect-on-the-metrics)).
 
 ## Several Evaluations of the AIR
 
-The $k$ copies of $\mathcal{C}$ are stacked: copy $i$ occupies rows
-$i n_1, \ldots, (i+1) n_1 - 1$ of $H$. The wiring connects rows within one
-copy only. The fixed tuple $\mathsf{P}$ is that of the stacked circuit, so it
-depends on $k$, and the number of committed polynomials does not.
+The $k$ copies of $\mathcal{C}$ lie side by side: copy $j$ has its own wires
+$a_j, b_j, c_j$ on the same $n$ rows, and all copies share $\mathsf{P}$, the
+fixed tuple of one copy. So $\mathsf{P}$ and $n$ do not depend on $k$, and
+the committed polynomials are the $3k$ wires and $z, s, t$: $3k + 3$, six for
+$k = 1$.
 
-The alternative that row I19 names, the wires of the copies side by side as
-$3k$ columns of one tuple, keeps $\mathsf{P}$ independent of $k$ but has
-$3k + 3$ committed polynomials and a row of $9k$ words in the tree of the
-wires. Stacking keeps six polynomials for any $k$, which also covers more
-evaluations of the AIR later, for instance $m$ out-of-domain samples per proof
-under BEEP (idea I3), as $k = 2m$.
+**Gates.** The gate equation holds for every copy:
+$G_j := q_M a_j b_j + q_L a_j + q_R b_j + q_O c_j + q_C = 0$ on $H$, for
+$j < k$.
+
+**Wiring.** One permutation acts on the $3kn$ wire positions and maps every
+position of copy $j$ to a position of copy $j$. The identity permutation
+labels position $(w, j, \omega^i)$ with $\mu_w \delta^j \omega^i$. Copy $j$
+is copy 0 with every label multiplied by $\delta^j$, so its permutation
+polynomials are $\delta^j \sigma_a, \delta^j \sigma_b, \delta^j \sigma_c$,
+where $\sigma_a, \sigma_b, \sigma_c$ in $\mathsf{P}$ are those of copy 0.
+$V_2$ gets them at $\zeta$ from $\sigma_w(\zeta)$ with one multiplication
+each.
+
+**More evaluations.** Raising $k$ widens $W$ by three columns per copy and
+raises the degree of the constraint of $z$ to about $(3k + 1) n$. The
+circuit, $\mathsf{P}$ and its root stay as they are.
 
 ## The IOP
 
@@ -138,38 +151,41 @@ $\mathbf{x}(\pi)$ is a function of that transcript and the claim. This binds
 the PLONK challenges to the statement at the cost of two absorptions, instead
 of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
 
-1. **Wires.** The prover commits to $(a, b, c)$ under one root. $V_2$ reads
+1. **Wires.** The prover commits to $W$ under one root. $V_2$ reads
    the root from `NonDeterminism`, absorbs it, and squeezes $\beta$,
    $\gamma$ and $r$.
 2. **Accumulators.** The prover commits to $(z, s)$ under one root. $V_2$
    absorbs it and squeezes $\lambda$.
-   - $z$ is the permutation accumulator of PLONK over the three wires, with
-     $z(\omega^0) = 1$.
+   - $z$ is the permutation accumulator of PLONK over the $3k$ wires, with
+     $z(\omega^0) = 1$ and
+     $z(\omega x) \prod_{j, w} (w_j(x) + \beta \delta^j \sigma_w(x) + \gamma) = z(x) \prod_{j, w} (w_j(x) + \beta \mu_w \delta^j x + \gamma)$
+     for $j < k$ and $w \in \{a, b, c\}$.
    - $s$ is the *input accumulator*: $s(\omega^0) = 0$, and for every row
      $x \neq \omega^{n-1}$,
-     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^3 - 1) s(x) + r^2 a(x) + r b(x) + c(x)\bigr)$.
-     So $s(\omega^{n-1})$ is Horner's rule at $r$ over the input rows of all
-     copies, and the boundary constraint $L_{n-1}(X)\,(s(X) - v) = 0$
+     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^{3k} - 1) s(x) + \sum_{j<k} r^{3(k-1-j)} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$.
+     So $s(\omega^{n-1})$ is Horner's rule at $r$ over the inputs in the
+     order row by row, copy by copy within a row, and the boundary constraint $L_{n-1}(X)\,(s(X) - v) = 0$
      ties it to the value $v$ that $V_2$ computes from the inputs it knows.
-3. **Quotient.** The prover commits to $t$, the sum of the six constraint
-   polynomials (gate, two of $z$, three of $s$) with the powers of
+3. **Quotient.** The prover commits to $t$, the sum of the $k + 5$
+   constraint polynomials ($G_0, \ldots, G_{k-1}$, two of $z$, three of $s$) with the powers of
    $\lambda$, divided by $X^n - 1$. $V_2$ absorbs the root and squeezes
    $\zeta \in \mathbb{E} \setminus \mathbb{F}$.
-4. **Values.** The prover sends $a, b, c, t$ and $\mathsf{P}$ at $\zeta$, and
+4. **Values.** The prover sends $W$, $t$ and $\mathsf{P}$ at $\zeta$, and
    $z$ and $s$ at $\zeta$ and $\zeta\omega$. $V_2$ computes $v$ with
-   `x_horner3` over the inputs of all copies, and $L_0(\zeta)$,
+   `x_horner3`, one step per input row and copy, alternating between the
+   inputs of the copies in memory, and $L_0(\zeta)$,
    $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks the quotient identity at
    $\zeta$.
 5. **Obligations.** $V_2$ writes four evaluation obligations with
-   `write_pcs`: $(a, b, c)$ at $\zeta$, $(z, s)$ at $\zeta$ and $\zeta\omega$,
+   `write_pcs`: $W$ at $\zeta$, $(z, s)$ at $\zeta$ and $\zeta\omega$,
    $t$ at $\zeta$, and $\mathsf{P}$ at $\zeta$, with the values of step 4. The
    proof $\pi_{j+1}$ of $V_2$ decides them, and the verifier of $\pi_{j+1}$
    checks them as part of its low-degree test. The obligations therefore do
    not propagate: each proof carries the four obligations of its own PLONK
    proof, and those of the inner proofs are decided already.
 
-**Commitments.** The prover commits to six polynomials, $a, b, c, z, s, t$,
-under three roots, one per round. The nine polynomials of $\mathsf{P}$ are
+**Commitments.** The prover commits to $3k + 3$ polynomials, $W$, $z, s, t$,
+nine for $k = 2$, under three roots, one per round. The nine polynomials of $\mathsf{P}$ are
 fixed, under a fourth root that is a constant of $V_2$. No round can be
 merged with another: $\beta$, $\gamma$ and $r$ must follow the wires, and
 $\lambda$ must follow the accumulators. PLONK's opening proofs are replaced by
@@ -225,13 +241,16 @@ Two tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
 - tasm-lib, test `profile_plonk_shaped_direct_obligations` (ignored by
   default): proves a program that writes four direct obligations of the
   shapes of step 5, widths 3, 2, 1 and 9 with 1, 2, 1 and 1 points, and the
-  same program writing to standard output instead. It prints the VM profile
+  same program writing to standard output instead. With the environment
+  variable `COPIES` set to $k$, the first width is $3k$, for $k$ copies side
+  by side. It prints the VM profile
   of the tasm verifier on both. The obligations declare the degree bound
   $d_y$, or $d_y + m$ with the environment variable `DEGREE_PLUS_M` set. The
   proof has $\log_2 |D| = 15$ and 84 first-round queries.
 
 The outputs are in `profiles/` of this repository, which Git ignores:
-`obligations-{old,new}-{dy,dy+m}.txt`, where *old* is tasm-lib
+`obligations-{old,new}-{dy,dy+m}.txt` with $k = 1$, and
+`obligations-new-dy+m-k2.txt` with $k = 2$, where *old* is tasm-lib
 `e2a5acd6` and *new* is the cheaper verifier of section
 [A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations).
 `profiles/obligation_cost.py <file>` subtracts the profile without
@@ -244,6 +263,7 @@ verification:
 | old, $d_y + m$ | 9,283 | 78,643 | 131,628 | 220,022 | 194,084 | 35,822 |
 | new, $d_y$ | 10,782 | 32,637 | 93,996 | 137,499 | 113,190 | 35,628 |
 | new, $d_y + m$ | 10,782 | 32,637 | 45,108 | 88,995 | 71,346 | 35,822 |
+| new, $d_y + m$, $k = 2$ | 10,929 | 33,394 | 46,620 | 90,247 | 71,502 | 36,023 |
 
 The first three columns are Processor rows.
 
@@ -282,7 +302,7 @@ value fails at the root check (error 713) when the nondeterminism is honest.
 The agreement proof, `tasm-lib:tasm-lib/src/verifier/agreement.md`, says why
 the expanded sum and the new hashing agree with the Rust verifier.
 
-**Where the remaining rows go**, for "new, $d_y + m$", from
+**Where the remaining rows go**, for "new, $d_y + m$" with $k = 1$, from
 `profiles/obligations-new-dy+m.txt`:
 
 | Part | Processor |
@@ -300,17 +320,18 @@ instructions per level of a tree of depth 15.
 At the workload, the trees have depth 22 instead of 15. `traverse` then has
 $4 \cdot 84 \cdot 22 \cdot 2 = 14{,}784$ rows instead of 10,080, and the
 Hash table $4 \cdot 84 \cdot 22 \cdot 6 = 44{,}352$ rows of `merkle_step`
-instead of $30{,}240$. With everything else as measured, one verification of a
-proof with the four obligations costs $88{,}995 + 4{,}704 = 93{,}699$
-Processor rows, against 48,578 for the evaluation of the AIR that $V_2$
-drops. **The cheaper verifier still loses on Processor rows**: per run of
-$V_2$, $2 \cdot 93{,}699 = 187{,}398$ against $2 \cdot 48{,}578 = 97{,}156$.
-On OpStack rows it is about even: $2 \cdot 71{,}346 = 142{,}692$ against
-$2 \cdot 75{,}097 = 150{,}194$. These two sums leave out the PLONK verifier
+instead of $30{,}240$. With everything else as measured for $k = 2$, one
+verification of a proof with the four obligations costs
+$90{,}247 + 4{,}704 = 94{,}951$ Processor rows. Each run of $V_2$ verifies
+two proofs, so the obligations cost $2 \cdot 94{,}951 = 189{,}902$ Processor
+rows, and the two evaluations of the AIR that $V_2$ drops cost
+$2 \cdot 48{,}578 = 97{,}156$. **The cheaper verifier still loses on
+Processor rows.** On OpStack rows it is about even:
+$2 \cdot 71{,}502 = 143{,}004$ against $2 \cdot 75{,}097 = 150{,}194$. These two sums leave out the PLONK verifier
 in $V_2$ itself, which does not exist yet.
 
 **Prover.** The prover of $\pi_{j+1}$ commits to four more tuples on $D$.
-Their base-field columns: $(a, b, c)$ three columns in $\mathbb{E}$, so 9;
+Their base-field columns: $W$ six columns in $\mathbb{E}$ for $k = 2$, so 18;
 $(z, s)$ 6; $t$ 3; $\mathsf{P}$ nine columns in $\mathbb{F}$, so 9, or 27 as
 the obligation format stores them in $\mathbb{E}$ (open item 5). Today the
 trees on $D$ hold 385 main and $3 \cdot 96 = 288$ auxiliary base-field
@@ -321,8 +342,8 @@ four hold 1.34 GB. The frugal path peaks at 7.10 GB in row 14 of
 alive at that peak is not measured (open item 3).
 
 **Proof size.** The memory holding the proof and its hints, which the test
-prints, grows from 79,433 to 96,265 words with the four obligations, in
-`profiles/obligations-new-dy+m.txt`: 16,832 words at depth 15. The
+prints, grows from 80,088 to 97,024 words with the four obligations, in
+`profiles/obligations-new-dy+m-k2.txt`: 16,936 words at depth 15. The
 authentication paths grow with the depth.
 
 ## Soundness
@@ -340,9 +361,9 @@ $\mathbb{E}$:
   Horner's rule at $r$ is a polynomial in $r$ of degree less than
   $2 \cdot 1035$, so the error is about $2^{11}/|\mathbb{E}|$.
   $r$ is sampled after the wires.
-- **Permutation.** As in PLONK, about $3n/|\mathbb{E}|$ for $\beta$ and
+- **Permutation.** As in PLONK, about $3kn/|\mathbb{E}|$ for $\beta$ and
   $\gamma$.
-- **Batching with $\lambda$.** Six constraint polynomials, $5/|\mathbb{E}|$.
+- **Batching with $\lambda$.** $k + 5$ constraint polynomials, $(k + 4)/|\mathbb{E}|$.
 - **The identity at $\zeta$.** Degree about $4 d_y$, so about
   $2^{21}/|\mathbb{E}|$ at the workload.
 
@@ -355,7 +376,7 @@ those of the obligations.
 ## Completeness
 
 The honest prover fails only if a factor $w + \beta\sigma + \gamma$ of the
-permutation accumulator vanishes, at most $3n \cdot 2/|\mathbb{E}|$ over
+permutation accumulator vanishes, at most $3kn \cdot 2/|\mathbb{E}|$ over
 $\beta$ and $\gamma$, or if $\zeta$ or $\zeta\omega$ lies in $H$ or $D$,
 which sampling outside $\mathbb{F}$ excludes. The chapter Completeness gains
 the first term, or $V_2$ squeezes $\beta, \gamma$ again until no factor
@@ -365,8 +386,8 @@ vanishes, as it does for other challenges.
 
 The outer proof reveals each committed tuple at every first-round query of
 $\pi_{j+1}$ and at the points of its obligation. The wires hold values
-computed from the inner proofs, which are secret input of $V_2$. So $a, b, c,
-z, s$ get random multiples of $X^n - 1$ of degree at least the number of
+computed from the inner proofs, which are secret input of $V_2$. So $W$, $z$ and
+$s$ get random multiples of $X^n - 1$ of degree at least the number of
 revealed evaluations, as PLONK and the trace randomizers of Triton VM do.
 $t$ cannot be blinded that way; PLONK splits it into pieces with random
 offsets that cancel, and the pieces would share the root of $t$. The chapter
@@ -378,8 +399,9 @@ Zero-Knowledge needs a section for this.
   $s$, but $V_2$ evaluates $\sum_i x_i L_i(\zeta)$ over about $2 \cdot 1033$
   inputs, an inversion and a few multiplications per input, instead of about
   690 executions of `x_horner3`.
-- **Wires side by side** (section
-  [Several Evaluations of the AIR](#several-evaluations-of-the-air)).
+- **Copies stacked**: copy $j$ in rows $j n, \ldots, (j+1) n - 1$ of the
+  same $a, b, c$. Six polynomials for any $k$, but $\mathsf{P}$, its root and
+  $n$ depend on $k$. The driver chose side by side.
 - **Custom gates**, such as a Horner gate that reads the next row: fewer
   rows of $\mathcal{C}$, but rows cost almost nothing here, and a rotation of
   the wires adds the point $\zeta\omega$ to their obligation.
@@ -401,14 +423,7 @@ Zero-Knowledge needs a section for this.
 
 ## Questions for the Driver
 
-1. Answered: six committed polynomials, $a, b, c, z, s, t$.
-2. How are the $k$ copies of the circuit laid out? For $k = 2$ and a copy
-   of $n_1$ gates: **stacked**, copy 1 takes rows $0, \ldots, n_1 - 1$ and
-   copy 2 rows $n_1, \ldots, 2 n_1 - 1$ of the same $a, b, c$, so
-   $n = 2 n_1$, still six polynomials, and $\mathsf{P}$ is the fixed circuit
-   for $k = 2$. **Side by side**, copy 1 uses wires $a_1, b_1, c_1$ and copy
-   2 wires $a_2, b_2, c_2$ on the same $n_1$ rows, so $n = n_1$ and
-   $\mathsf{P}$ is the circuit for one copy, but there are
-   $3k + 3 = 9$ polynomials. This design stacks.
+1. Answered: six committed polynomials for one evaluation, $3k + 3$ for $k$.
+2. Answered: the copies lie side by side.
 3. Should the cheaper verifier of direct obligations go on as its own
    change? It benefits every use of obligations.
