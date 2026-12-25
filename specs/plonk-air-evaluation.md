@@ -1,7 +1,8 @@
 # PLONK for the Evaluation of the AIR
 
-*Exploratory draft of 2026-12-25, for idea I19.* Nothing here is implemented
-except two measuring tools (section [Measurements](#measurements)). Section
+*Exploratory draft of 2026-12-25, for idea I19.* Implemented are the checks
+of $V_2$ at $\zeta$ and three measuring tools (section
+[Measurements](#measurements)); the circuit and its prover are not. Section
 [Open Items](#open-items) lists what is not settled, and section
 [Questions for the Driver](#questions-for-the-driver) what needs a decision.
 
@@ -33,7 +34,7 @@ bound of its batched DEEP word, and $V_2$ is the two-to-one verifier.
 | $H$ | The subgroup of $\mathbb{F}^\times$ of order $n$, with generator $\omega$ |
 | $a_j, b_j, c_j$ | The wire polynomials of copy $j < k$ of $\mathcal{C}$ |
 | $W$ | The wire tuple $(a_0, b_0, c_0, \ldots, a_{k-1}, b_{k-1}, c_{k-1})$ |
-| $\mu_a, \mu_b, \mu_c, \delta$ | Elements of $\mathbb{F}^\times$ such that the $3k$ elements $\mu_w \delta^j$ lie in distinct cosets of $H$ |
+| $\mu_a, \mu_b, \mu_c, \delta$ | Elements of $\mathbb{F}^\times$ such that the $3k$ elements $\mu_w \delta^j$ lie in distinct cosets of $H$: $1, 7, 7^2, 7^3$, for the generator 7 of $\mathbb{F}^\times$ |
 | $z$, $s$ | The permutation accumulator and the input accumulator |
 | $Z$ | The tuple of $z$, $s$ and the six quotients $t_G, t_{z,0}, t_{z,1}, t_{s,0}, t_{s,1}, t_{s,2}$ |
 | $\mathsf{P}$ | The tuple of the nine fixed polynomials $q_M, q_L, q_R, q_O, q_C, q_\mathsf{in}, \sigma_a, \sigma_b, \sigma_c$ |
@@ -164,10 +165,16 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
      for $j < k$ and $w \in \{a, b, c\}$.
    - $s$ is the *input accumulator*: $s(\omega^0) = 0$, and for every row
      $x \neq \omega^{n-1}$,
-     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^{3k} - 1) s(x) + \sum_{j<k} r^{3(k-1-j)} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$.
-     So $s(\omega^{n-1})$ is Horner's rule at $r$ over the inputs in the
-     order row by row, copy by copy within a row, and $s(\omega^{n-1}) = v$
-     ties it to the value $v$ that $V_2$ computes from the inputs it knows.
+     $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^3 - 1) s(x) + \sum_{j<k} r^{Nj} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$,
+     where $N$ is the number of inputs of one copy. Let
+     $x_{j,0}, \ldots, x_{j,N-1}$ be the inputs of copy $j$, followed by
+     zeros up to $3m$ for $m = \lceil N/3 \rceil$ input rows; input row
+     $i < m$ holds $x_{j,3(m-1-i)+2}$, $x_{j,3(m-1-i)+1}$ and
+     $x_{j,3(m-1-i)}$ in $a_j$, $b_j$ and $c_j$. Then
+     $s(\omega^{n-1}) = \sum_{j<k} r^{Nj} \sum_{t<N} x_{j,t} r^t$, the
+     value of Horner's rule at $r$ over the inputs of all copies one after
+     the other, and $s(\omega^{n-1}) = v$ ties it to the value $v$ that $V_2$
+     computes from the inputs it knows.
    - The six constraint polynomials, each of which must vanish on $H$:
      $C_G := \sum_{j<k} r^j G_j$ (the gates of all copies, batched with $r$),
      $C_{z,0} := L_0 (z - 1)$, $C_{z,1}$ the step of $z$ above as a
@@ -177,8 +184,8 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
      $t_C := C / (X^n - 1)$.
 3. **Values.** The prover sends $W$, $Z$ and $\mathsf{P}$ at $\zeta$, and
    $Z$ at $\zeta\omega$. $V_2$ computes $v$ with `x_horner3`, one step per
-   input row and copy, alternating between the inputs of the copies in
-   memory, and $L_0(\zeta)$, $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks
+   three inputs, over the inputs of copy $k-1$ down to copy 0, and $r^N$,
+   $L_0(\zeta)$, $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks
    $C(\zeta) = t_C(\zeta) (\zeta^n - 1)$ for each of the six constraints.
 4. **Obligations.** $V_2$ writes three evaluation obligations with
    `write_pcs`: $W$ at $\zeta$, $Z$ at $\zeta$ and $\zeta\omega$, and
@@ -244,7 +251,7 @@ removes columns or challenges, and that changes $n$ and the number of
 
 ## Measurements
 
-Two tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
+Three tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
 
 - triton-vm, example `air_circuit_size` of `triton-constraint-builder`:
   counts the nodes of the multicircuit after degree lowering, by kind. The
@@ -260,6 +267,13 @@ Two tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
   $\mathsf{P}$, of widths $3k, 8, 9$. The tuples are at $\zeta$, and
   $(z, s)$ or $Z$ also at a second point. The proof has $\log_2 |D| = 15$ and
   84 first-round queries.
+- tasm-lib, snippet `PlonkChecks` (commit 7e7956f1), the checks of $V_2$
+  for $k = 2$: steps 1 to 4 of section [The IOP](#the-iop) on the side of
+  $V_2$. Its tests check that honest values pass and give the obligations
+  that `Obligation::stream` encodes, and that each value that a check reads
+  and each of four inputs, when changed, makes it fail. The ignored test
+  `profile_plonk_checks` prints its profile for $N = 1033$ inputs per copy,
+  in `profiles/plonk-checks-k2.txt`.
 
 The outputs are in `profiles/` of this repository, which Git ignores.
 `profiles/obligation_cost.py <file>` subtracts the profile without
@@ -356,14 +370,31 @@ rows of `merkle_step`. Per inner proof:
 | Ram | 28,191 | 38,289 | −10,098 |
 | Hash | $28{,}597 + 10{,}584 = 39{,}181$ | 0 | +39,181 |
 
-$V_2$ verifies two inner proofs, so a run saves $2 \cdot 6{,}027 = 12{,}054$
-Processor rows before the PLONK checks of $V_2$ itself, which are not
-written yet: the Horner loop for $v$, about 690 executions of `x_horner3`
-(section [Alternatives Considered](#alternatives-considered)), the six
-constraint checks at $\zeta$, and writing three obligations. The Hash rows
-stay below the Processor rows: profile 14 has 184,177 Hash and 254,169
-Processor rows for one verification, and
-$184{,}177 + 39{,}181 = 223{,}358 < 254{,}169 - 6{,}027 = 248{,}142$.
+$V_2$ verifies two inner proofs and runs `PlonkChecks` once, row
+`tasmlib_verifier_plonk_checks` of `profiles/plonk-checks-k2.txt`. Of its
+1,702 Processor rows, $2 \cdot 344 = 688$ are `x_horner3`, one per three
+inputs, since $1033 = 3 \cdot 344 + 1$. Per run of $V_2$:
+
+| Table | Two inner proofs | `PlonkChecks` | Difference |
+| :--- | ---: | ---: | ---: |
+| Processor | $2 \cdot (-6{,}027) = -12{,}054$ | 1,702 | −10,352 |
+| OpStack | $2 \cdot (-44{,}372) = -88{,}744$ | 1,699 | −87,045 |
+| Ram | $2 \cdot (-10{,}098) = -20{,}196$ | 6,741 | −13,455 |
+| Hash | $2 \cdot 39{,}181 = 78{,}362$ | 37 | +78,399 |
+
+The Ram rows of `PlonkChecks` are mostly the 9 words that each `x_horner3`
+reads, $688 \cdot 9 = 6{,}192$. Its Hash rows are the sponge; the rest of the
+Hash column of that profile, 1,518 rows, hashes the test program. The
+snippet takes the inputs of each copy as one region of memory; the input of
+an inner verifier lies in several, and each further region costs at most
+$3 + 2 \cdot 12 = 27$ Processor rows for the pointer and the up to two
+inputs beyond a multiple of 3. The Hash rows stay below the Processor rows:
+profile 14 has 184,177 Hash and 254,169 Processor rows for one
+verification, and for two,
+$2 \cdot 184{,}177 + 78{,}399 = 446{,}753 < 2 \cdot 254{,}169 - 10{,}352 = 497{,}986$.
+The change of the Program table, the code of `PlonkChecks` and the
+obligation verifier against that of the evaluation of the AIR, is not
+measured.
 
 **Prover.** The prover of $\pi_{j+1}$ commits to three more tuples on $D$.
 Their base-field columns: $W$ six columns in $\mathbb{E}$ for $k = 2$, so
@@ -450,7 +481,9 @@ Zero-Knowledge needs a section for this.
 
 1. Locators in the PLONK paper for the permutation argument, the protocol,
    and the blinding of the quotient, checked against the linked version.
-2. The PLONK checks of $V_2$, to measure the design as a whole.
+2. The circuit and its prover: the third backend of section
+   [Changes of the AIR](#changes-of-the-air), and a proof of $V_2$ with the
+   obligations, to measure the prover.
 3. The prover's memory for the three trees: whether they are held at the
    peak, and whether the frugal path can drop and rebuild them.
 4. The zero-knowledge argument for the quotients and the degrees of the blinding.
