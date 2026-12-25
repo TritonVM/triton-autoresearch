@@ -388,10 +388,29 @@ Hash column of that profile, 1,518 rows, hashes the test program. The
 snippet takes the inputs of each copy as one region of memory; the input of
 an inner verifier lies in several, and each further region costs at most
 $3 + 2 \cdot 12 = 27$ Processor rows for the pointer and the up to two
-inputs beyond a multiple of 3. The Hash rows stay below the Processor rows:
-profile 14 has 184,177 Hash and 254,169 Processor rows for one
-verification, and for two,
-$2 \cdot 184{,}177 + 78{,}399 = 446{,}753 < 2 \cdot 254{,}169 - 10{,}352 = 497{,}986$.
+inputs beyond a multiple of 3.
+
+**The workload.** Rows 13 and 14 of the table of the machine in
+`reports/2026-12-23-univariate-relativity.md` measure the workload before
+and after univariate relativity. The last column adds the differences above
+to row 14; it is computed, not measured.
+
+| Table | Before relativity (row 13) | Relativity (row 14) | Relativity and PLONK |
+| :--- | ---: | ---: | ---: |
+| Processor | 506,654 | 508,364 | $508{,}364 - 10{,}352 = 498{,}012$ |
+| OpStack | 518,183 | 521,703 | $521{,}703 - 87{,}045 = 434{,}658$ |
+| Ram | 397,742 | 403,006 | $403{,}006 - 13{,}455 = 389{,}551$ |
+| JumpStack | 506,654 | 508,364 | $498{,}012$, as Processor |
+| Hash | 277,286 | 284,498 | $284{,}498 + 78{,}399 = 362{,}897$ |
+| Maximal row count | 518,183 | 521,703 | 498,012 |
+
+The maximal row count falls by $518{,}183 - 498{,}012 = 20{,}171$ against
+the predecessor of relativity, and the largest table becomes the Processor
+Table instead of the OpStack Table. The padded height stays $2^{19}$. The
+Program table, the proof size and the prover are not in this table:
+the code of `PlonkChecks` and the obligation verifier replaces that of the
+evaluation of the AIR, which is not measured, and the outer proof carries
+the openings of three more trees.
 The change of the Program table, the code of `PlonkChecks` and the
 obligation verifier against that of the evaluation of the AIR, is not
 measured.
