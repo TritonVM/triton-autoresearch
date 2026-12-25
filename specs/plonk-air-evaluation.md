@@ -35,9 +35,9 @@ bound of its batched DEEP word, and $V_2$ is the two-to-one verifier.
 | $W$ | The wire tuple $(a_0, b_0, c_0, \ldots, a_{k-1}, b_{k-1}, c_{k-1})$ |
 | $\mu_a, \mu_b, \mu_c, \delta$ | Elements of $\mathbb{F}^\times$ such that the $3k$ elements $\mu_w \delta^j$ lie in distinct cosets of $H$ |
 | $z$, $s$ | The permutation accumulator and the input accumulator |
-| $t$ | The quotient polynomial |
+| $Z$ | The tuple of $z$, $s$ and the six quotients $t_G, t_{z,0}, t_{z,1}, t_{s,0}, t_{s,1}, t_{s,2}$ |
 | $\mathsf{P}$ | The tuple of the nine fixed polynomials $q_M, q_L, q_R, q_O, q_C, q_\mathsf{in}, \sigma_a, \sigma_b, \sigma_c$ |
-| $\beta, \gamma, r, \lambda, \zeta$ | The challenges of the PLONK IOP, all in $\mathbb{E}$ |
+| $\beta, \gamma, r, \zeta$ | The challenges of the IOP, all in $\mathbb{E}$ |
 | $\pi_j$ | A proof of the recursion chain; $\pi_{j+1}$ is the proof that $V_2$ accepts $\pi_j$ and $\pi'_j$ |
 
 $\mathsf{P}$ is set in sans-serif to keep it apart from the polynomials $P_l$
@@ -120,8 +120,8 @@ matters for cost, since every committed word lives on $D$ (section
 The $k$ copies of $\mathcal{C}$ lie side by side: copy $j$ has its own wires
 $a_j, b_j, c_j$ on the same $n$ rows, and all copies share $\mathsf{P}$, the
 fixed tuple of one copy. So $\mathsf{P}$ and $n$ do not depend on $k$, and
-the committed polynomials are the $3k$ wires and $z, s, t$: $3k + 3$, six for
-$k = 1$.
+the committed polynomials are the $3k$ wires and the eight of $Z$
+(section [The IOP](#the-iop)).
 
 **Gates.** The gate equation holds for every copy:
 $G_j := q_M a_j b_j + q_L a_j + q_R b_j + q_O c_j + q_C = 0$ on $H$, for
@@ -154,8 +154,10 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
 1. **Wires.** The prover commits to $W$ under one root. $V_2$ reads
    the root from `NonDeterminism`, absorbs it, and squeezes $\beta$,
    $\gamma$ and $r$.
-2. **Accumulators.** The prover commits to $(z, s)$ under one root. $V_2$
-   absorbs it and squeezes $\lambda$.
+2. **Accumulators and quotients.** The prover commits to the tuple
+   $Z := (z, s, t_G, t_{z,0}, t_{z,1}, t_{s,0}, t_{s,1}, t_{s,2})$ under
+   one root. $V_2$ absorbs it and squeezes
+   $\zeta \in \mathbb{E} \setminus \mathbb{F}$.
    - $z$ is the permutation accumulator of PLONK over the $3k$ wires, with
      $z(\omega^0) = 1$ and
      $z(\omega x) \prod_{j, w} (w_j(x) + \beta \delta^j \sigma_w(x) + \gamma) = z(x) \prod_{j, w} (w_j(x) + \beta \mu_w \delta^j x + \gamma)$
@@ -164,41 +166,50 @@ of absorbing about $2 \cdot 1033$ elements of $\mathbb{E}$.
      $x \neq \omega^{n-1}$,
      $s(\omega x) = s(x) + q_\mathsf{in}(x)\bigl((r^{3k} - 1) s(x) + \sum_{j<k} r^{3(k-1-j)} (r^2 a_j(x) + r b_j(x) + c_j(x))\bigr)$.
      So $s(\omega^{n-1})$ is Horner's rule at $r$ over the inputs in the
-     order row by row, copy by copy within a row, and the boundary constraint $L_{n-1}(X)\,(s(X) - v) = 0$
+     order row by row, copy by copy within a row, and $s(\omega^{n-1}) = v$
      ties it to the value $v$ that $V_2$ computes from the inputs it knows.
-3. **Quotient.** The prover commits to $t$, the sum of the $k + 5$
-   constraint polynomials ($G_0, \ldots, G_{k-1}$, two of $z$, three of $s$) with the powers of
-   $\lambda$, divided by $X^n - 1$. $V_2$ absorbs the root and squeezes
-   $\zeta \in \mathbb{E} \setminus \mathbb{F}$.
-4. **Values.** The prover sends $W$, $t$ and $\mathsf{P}$ at $\zeta$, and
-   $z$ and $s$ at $\zeta$ and $\zeta\omega$. $V_2$ computes $v$ with
-   `x_horner3`, one step per input row and copy, alternating between the
-   inputs of the copies in memory, and $L_0(\zeta)$,
-   $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks the quotient identity at
-   $\zeta$.
-5. **Obligations.** $V_2$ writes four evaluation obligations with
-   `write_pcs`: $W$ at $\zeta$, $(z, s)$ at $\zeta$ and $\zeta\omega$,
-   $t$ at $\zeta$, and $\mathsf{P}$ at $\zeta$, with the values of step 4. The
+   - The six constraint polynomials, each of which must vanish on $H$:
+     $C_G := \sum_{j<k} r^j G_j$ (the gates of all copies, batched with $r$),
+     $C_{z,0} := L_0 (z - 1)$, $C_{z,1}$ the step of $z$ above as a
+     difference, $C_{s,0} := L_0\, s$, $C_{s,1}$ the step of $s$ above as a
+     difference times $X - \omega^{n-1}$, and
+     $C_{s,2} := L_{n-1} (s - v)$. Each quotient is
+     $t_C := C / (X^n - 1)$.
+3. **Values.** The prover sends $W$, $Z$ and $\mathsf{P}$ at $\zeta$, and
+   $Z$ at $\zeta\omega$. $V_2$ computes $v$ with `x_horner3`, one step per
+   input row and copy, alternating between the inputs of the copies in
+   memory, and $L_0(\zeta)$, $L_{n-1}(\zeta)$ and $\zeta^n - 1$, and checks
+   $C(\zeta) = t_C(\zeta) (\zeta^n - 1)$ for each of the six constraints.
+4. **Obligations.** $V_2$ writes three evaluation obligations with
+   `write_pcs`: $W$ at $\zeta$, $Z$ at $\zeta$ and $\zeta\omega$, and
+   $\mathsf{P}$ at $\zeta$, with the values of step 3. The
    proof $\pi_{j+1}$ of $V_2$ decides them, and the verifier of $\pi_{j+1}$
    checks them as part of its low-degree test. The obligations therefore do
-   not propagate: each proof carries the four obligations of its own PLONK
+   not propagate: each proof carries the three obligations of its own PLONK
    proof, and those of the inner proofs are decided already.
 
-**Commitments.** The prover commits to $3k + 3$ polynomials, $W$, $z, s, t$,
-nine for $k = 2$, under three roots, one per round. The nine polynomials of $\mathsf{P}$ are
-fixed, under a fourth root that is a constant of $V_2$. No round can be
-merged with another: $\beta$, $\gamma$ and $r$ must follow the wires, and
-$\lambda$ must follow the accumulators. PLONK's opening proofs are replaced by
-the obligations, and its split of $t$ into pieces of degree $n$ is not needed,
-since an obligation may have any degree bound up to $d_y$ plus its number of
-points.
+**Commitments.** The prover commits to $3k + 8$ polynomials, $W$ and $Z$,
+14 for $k = 2$, under two roots, one per round. The nine polynomials of
+$\mathsf{P}$ are fixed, under a third root that is a constant of $V_2$. The
+cost of the verifier grows with the number of roots, one Merkle tree each,
+not with the number of polynomials: a polynomial adds one entry to a row,
+a root adds a leaf hash and an authentication path at every query
+(section [Measurements](#measurements)). So the quotients go one per
+constraint into $Z$, where PLONK batches them with a challenge $\lambda$
+into one quotient $t$ under a third root of its own. $\beta$, $\gamma$ and
+$r$ must follow the wires, so $W$ and $Z$ cannot share a root. The gate
+constraints contain only $W$ and $\mathsf{P}$, which are fixed before $r$, so
+$r$ can batch them. PLONK's opening proofs are replaced by the obligations,
+and its split of quotients into pieces of degree $n$ is not needed, since an
+obligation may have any degree bound up to $d_y$ plus its number of points.
 
 **Degree bounds.** Every obligation declares the degree bound $d_y + m$, for
 $m$ its number of points. Its quotient then has degree bound exactly $d_y$,
 and its degree correction is the identity. PLONK needs only that the
-identity of step 4 is a polynomial identity of bounded degree; a bound of
-about $4 d_y$ instead of about $4n$ changes the error of step 4 from about
-$2^{17}/|\mathbb{E}|$ to about $2^{21}/|\mathbb{E}|$.
+identities of step 3 are polynomial identities of bounded degree; a bound of
+about $(3k + 1) d_y$ instead of about $(3k + 1) n$ changes the error of each
+from about $7 \cdot 2^{14}/|\mathbb{E}|$ to about $7 \cdot 2^{22}/|\mathbb{E}|$
+for $k = 2$.
 
 **Domains.** The obligations are direct if their domain has the length of
 the domain $D$ of $\pi_{j+1}$. The prover of $\pi_{j+1}$ commits to the PLONK
@@ -218,11 +229,11 @@ changes the circuit with no manual step. Concretely:
   `TasmBackend`, emits the gates, the wiring and the input layout of
   $\mathcal{C}$. `triton-vm/build.rs` writes them next to
   `evaluate_constraints.rs` and `tasm_constraints.rs`.
-- The Rust side computes $\mathsf{P}$ for given $k$ and $|D|$, and its root,
-  once per process. The tasm generator of $V_2$ reads the root from there
-  when it builds the program, as it reads other constants of triton-vm. It
-  costs a low-degree extension of nine columns onto $D$ and one Merkle tree,
-  a few seconds for $|D| = 2^{22}$.
+- The Rust side computes $\mathsf{P}$ for given $|D|$, and its root, once
+  per process; with the copies side by side, $\mathsf{P}$ does not depend on
+  $k$. The tasm generator of $V_2$ reads the root from there when it builds
+  the program, as it reads other constants of triton-vm. It costs a
+  low-degree extension of nine columns onto $D$ and one Merkle tree.
 - The verifier code in tasm does not depend on the circuit except through
   $n$, the number of inputs, the root of $\mathsf{P}$, and the layout of the
   input in memory. All four are generated.
@@ -239,112 +250,136 @@ Two tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
   counts the nodes of the multicircuit after degree lowering, by kind. The
   table of section [The Circuit](#the-circuit) comes from it.
 - tasm-lib, test `profile_plonk_shaped_direct_obligations` (ignored by
-  default): proves a program that writes four direct obligations of the
-  shapes of step 5, widths 3, 2, 1 and 9 with 1, 2, 1 and 1 points, and the
-  same program writing to standard output instead. With the environment
-  variable `COPIES` set to $k$, the first width is $3k$, for $k$ copies side
-  by side. It prints the VM profile
-  of the tasm verifier on both. The obligations declare the degree bound
-  $d_y$, or $d_y + m$ with the environment variable `DEGREE_PLUS_M` set. The
-  proof has $\log_2 |D| = 15$ and 84 first-round queries.
+  default): proves a program that writes direct obligations of the shapes
+  of step 4, and the same program writing to standard output instead, and
+  prints the VM profile of the tasm verifier on both. The obligations
+  declare the degree bound $d_y$, or $d_y + m$ with the environment variable
+  `DEGREE_PLUS_M` set. With `COPIES` set to $k$, the wire tuple has width
+  $3k$. Without `TREES`, there are four tuples, $W$, $(z, s)$, $t$ and
+  $\mathsf{P}$, of widths $3k, 2, 1, 9$; with `TREES=3`, three, $W$, $Z$ and
+  $\mathsf{P}$, of widths $3k, 8, 9$. The tuples are at $\zeta$, and
+  $(z, s)$ or $Z$ also at a second point. The proof has $\log_2 |D| = 15$ and
+  84 first-round queries.
 
-The outputs are in `profiles/` of this repository, which Git ignores:
-`obligations-{old,new}-{dy,dy+m}.txt` with $k = 1$, and
-`obligations-new-dy+m-k2.txt` with $k = 2$, where *old* is tasm-lib
-`e2a5acd6` and *new* is the cheaper verifier of section
-[A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations).
+The outputs are in `profiles/` of this repository, which Git ignores.
 `profiles/obligation_cost.py <file>` subtracts the profile without
 obligations from the profile with them, per subroutine. Its rows, per
-verification:
+verification, all Processor rows except the last three columns:
 
-| Code, degree bound | `obligation_rounds` | `obligation_rounds_openings` | `obligation_rounds_term_all` | Total Processor | Total OpStack | Total Hash |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| old, $d_y$ | 9,283 | 78,643 | 141,540 | 229,550 | 201,656 | 35,628 |
-| old, $d_y + m$ | 9,283 | 78,643 | 131,628 | 220,022 | 194,084 | 35,822 |
-| new, $d_y$ | 10,782 | 32,637 | 93,996 | 137,499 | 113,190 | 35,628 |
-| new, $d_y + m$ | 10,782 | 32,637 | 45,108 | 88,995 | 71,346 | 35,822 |
-| new, $d_y + m$, $k = 2$ | 10,929 | 33,394 | 46,620 | 90,247 | 71,502 | 36,023 |
+| File `obligations-…` | tasm-lib commit | `obligation_rounds` | `…_openings` | `…_term_all` | Total Processor | Total OpStack | Total Hash |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `old-dy.txt` ($k = 1$, $d_y$, 4 trees, distinct points) | `e2a5acd6` | 9,283 | 78,643 | 141,540 | 229,550 | 201,656 | 35,628 |
+| `new-dy+m-k2.txt` (distinct points) | `42e390a0` | 10,929 | 33,394 | 46,620 | 90,247 | 71,502 | 36,023 |
+| `grouped-dy+m-k2.txt` | `e82c1864` | 12,160 | 43,449 | 9,576 | 64,881 | 53,552 | 36,126 |
+| `grouped-dy+m-k2-3trees.txt` | `e82c1864` | 10,734 | 36,367 | 9,576 | 57,541 | 46,702 | 28,597 |
+| `leafw-dy+m-k2-3trees.txt` | `2f875a4c` | 10,734 | 29,987 | 9,576 | 51,161 | 44,344 | 28,597 |
+| `fixed-dy+m-k2-3trees.txt` | `03f3e1ab` | 7,085 | 29,987 | 9,576 | 47,512 | 40,182 | 28,597 |
+| `final-dy+m-k2-4trees.txt` | `0db133d7` | 8,047 | 36,482 | 8,820 | 53,045 | 44,980 | 36,126 |
+| `final-dy+m-k2-3trees.txt` | `0db133d7` | 7,085 | 29,987 | 8,820 | **46,756** | 39,510 | 28,597 |
 
-The first three columns are Processor rows.
+Rows without a note have $k = 2$, the degree bound $d_y + m$, and the points
+of the design: all tuples at $\zeta$, the second tuple also at $\zeta\omega$.
+The commits are on the branch `plonk-air-evaluation`; section
+[A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations)
+names what each changes.
 
-For comparison, the evaluation of the AIR,
-`tasmlib_verifier_master_table_air_constraint_evaluation` in profile 14 of
-the report of idea I5 (`profiles/14-vm.md` of that worktree), costs 48,578
-Processor and 75,097 OpStack rows per verification.
+**What the design replaces.** Per inner proof, $V_2$ drops these rows of
+profile 14 of the report of idea I5 (`profiles/14-vm.md` of the relativity
+worktree):
+
+| Row | Processor | OpStack | Ram |
+| :--- | ---: | ---: | ---: |
+| `master_table_air_constraint_evaluation` | 48,578 | 75,097 | 30,777 |
+| `master_table_divide_out_zerofiers` | 7,785 | 8,995 | 5,640 |
+| less its `zerofiers_inverse`, which $V_2$ keeps for the input | −277 | −239 | −15 |
+| `array_horner_of_625_xfes` | 225 | 29 | 1,887 |
+| Sum | **56,311** | 83,882 | 38,289 |
 
 ## A Cheaper Verifier of Obligations
 
-The change to `tasm-lib:tasm-lib/src/verifier/obligations.rs`, on the branch
-`plonk-air-evaluation`, keeps the protocol and the transcript and changes how
-the tasm verifier computes two things.
+The changes to `tasm-lib:tasm-lib/src/verifier/obligations.rs` keep the
+protocol and the transcript, and change how the tasm verifier computes.
 
-- **The term of a column in the main loop.** For a column with weight
-  $\kappa$, combination challenge $\tau$, points $x_i$ with barycentric
-  weights $w_i$ and combined values $V_i$, the snippet computes once, after the
-  last challenge, $c_{i,l} := \kappa w_i \tau^l$ for $l$ below the width and
-  $n_i := -\kappa w_i V_i$. Per query, the term of the column is
-  $G \cdot \sum_i (\sum_l c_{i,l} u_l + n_i)/(x - x_i)$, the same sum
-  expanded, with one `xx_dot_step` per entry $u_l$ of the opened row. The
-  factor $G$ of the degree correction is skipped when its exponent is 1, which
-  the degree bound $d_y + m$ gives. The old code combined the row with
-  $\tau$ in a loop, multiplied per point, and called `xfe_mod_pow_u32` per
-  query and column, with every variable in static memory.
-- **The authentication of the opened rows.** The old code hashed each row
-  with the generic `hash_varlen`. The new code has one loop per remainder $r$
-  of the row length modulo the rate of Tip5: it absorbs the full chunks from
-  memory and the last $r$ words with the padding from a buffer, as
-  `VerifyTableRows` does for the rows of the main table.
+- **`b188e419`, the term of a column.** For a column with weight $\kappa$,
+  combination challenge $\tau$, points $x_i$ with barycentric weights $w_i$
+  and combined values $V_i$, the snippet computes once, after the last
+  challenge, $c_{i,l} := \kappa w_i \tau^l$ and $n_i := -\kappa w_i V_i$.
+  Per query, the term of the column is
+  $G \cdot \sum_i (\sum_l c_{i,l} u_l + n_i)/(x - x_i)$, with one
+  `xx_dot_step` per entry $u_l$ of the opened row, and without $G$ when its
+  exponent is 1, which the degree bound $d_y + m$ gives.
+- **`b188e419`, the hashing of opened rows** in one loop per remainder of
+  the row length modulo the rate, instead of the generic `hash_varlen`.
+- **`e82c1864`, the terms by point.** If every column has exponent 1, the
+  openings add $\sum_l c_{i,l} u_{q,l}$ for every query $q$ into one array
+  $A_p$ per distinct point $p$, starting from $N_p = \sum_{x_i = p} n_i$, and
+  the main loop adds $A_p[q]/(x - p)$ per distinct point: one inversion per
+  point and query, instead of a term per column and point.
+- **`2f875a4c`, loops by width** for rows of up to ten columns, with the
+  number of chunks fixed per loop and the padding pushed from the stack.
+- **`03f3e1ab`, work that proofs without rounds do not need.** The
+  tables of queries and out-of-domain points are written only when an
+  obligation gets a round, and $x^{|L|}$ is computed only for points in the
+  base field, since $L$ lies in the base field.
+- **`0db133d7`, the state of the main loop's group loop on the stack.**
 
-The obligation rounds keep their code. The test
-`direct_obligations_of_every_row_length_modulo_the_rate` checks widths 1 to
-10, which give every remainder, in both verifiers, and that a changed opened
-value fails at the root check (error 713) when the nondeterminism is honest.
-The agreement proof, `tasm-lib:tasm-lib/src/verifier/agreement.md`, says why
-the expanded sum and the new hashing agree with the Rust verifier.
+The test `direct_obligations_of_every_row_length_modulo_the_rate` checks
+widths 1 to 11, with shared points and two-point columns, in both verifiers,
+that a changed opened value fails at the root check (error 713), and that a
+changed value of an obligation is rejected. The agreement proof,
+`tasm-lib:tasm-lib/src/verifier/agreement.md`, says why the computations
+agree with the Rust verifier.
 
-**Where the remaining rows go**, for "new, $d_y + m$" with $k = 1$, from
-`profiles/obligations-new-dy+m.txt`:
+**Where the 46,756 rows go**, from `profiles/obligations-final-dy+m-k2-3trees.txt`:
 
 | Part | Processor |
 | :--- | ---: |
-| `term_col_loop`, the term of 4 columns at 84 queries | 33,600 (of which `term_points` 20,496, of which `dot_loop` 5,712) |
-| `term_all` outside `term_col_loop` | 11,508 |
-| `open_loop`: hashing and authenticating 4 × 84 rows | 32,459 (of which `traverse`, the `merkle_step` loop, 10,080) |
-| `obligation_rounds`: setup, plan, direct batch, weights | 10,782 |
+| `open_small`: hashing and authenticating $3 \cdot 84$ rows | 19,671, of which `traverse` 7,560 |
+| `dot_column`: the dot products of the rows, 4 passes of 84 rows | 9,259 |
+| `term_all`: 2 groups at 84 queries | 8,820 |
+| `obligation_rounds`: setup, plan, direct batch, coefficients, groups | 7,085 |
 
-`traverse` is $4 \cdot 84 \cdot 15 \cdot 2 = 10{,}080$ rows: two
-instructions per level of a tree of depth 15.
+`traverse` is $3 \cdot 84 \cdot 15 \cdot 2 = 7{,}560$ rows: two instructions
+per level of a tree of depth 15.
 
 ## Expected Effect on the Metrics
 
-At the workload, the trees have depth 22 instead of 15. `traverse` then has
-$4 \cdot 84 \cdot 22 \cdot 2 = 14{,}784$ rows instead of 10,080, and the
-Hash table $4 \cdot 84 \cdot 22 \cdot 6 = 44{,}352$ rows of `merkle_step`
-instead of $30{,}240$. With everything else as measured for $k = 2$, one
-verification of a proof with the four obligations costs
-$90{,}247 + 4{,}704 = 94{,}951$ Processor rows. Each run of $V_2$ verifies
-two proofs, so the obligations cost $2 \cdot 94{,}951 = 189{,}902$ Processor
-rows, and the two evaluations of the AIR that $V_2$ drops cost
-$2 \cdot 48{,}578 = 97{,}156$. **The cheaper verifier still loses on
-Processor rows.** On OpStack rows it is about even:
-$2 \cdot 71{,}502 = 143{,}004$ against $2 \cdot 75{,}097 = 150{,}194$. These two sums leave out the PLONK verifier
-in $V_2$ itself, which does not exist yet.
+At the workload, the trees have depth 22 instead of 15. Only the
+authentication paths grow: `traverse` by $3 \cdot 84 \cdot 7 \cdot 2 = 3{,}528$
+Processor rows, and the Hash table by $3 \cdot 84 \cdot 7 \cdot 6 = 10{,}584$
+rows of `merkle_step`. Per inner proof:
 
-**Prover.** The prover of $\pi_{j+1}$ commits to four more tuples on $D$.
-Their base-field columns: $W$ six columns in $\mathbb{E}$ for $k = 2$, so 18;
-$(z, s)$ 6; $t$ 3; $\mathsf{P}$ nine columns in $\mathbb{F}$, so 9, or 27 as
-the obligation format stores them in $\mathbb{E}$ (open item 5). Today the
-trees on $D$ hold 385 main and $3 \cdot 96 = 288$ auxiliary base-field
+| Table | Obligations at depth 22 | Rows dropped | Difference |
+| :--- | ---: | ---: | ---: |
+| Processor | $46{,}756 + 3{,}528 = 50{,}284$ | 56,311 | −6,027 |
+| OpStack | 39,510 | 83,882 | −44,372 |
+| Ram | 28,191 | 38,289 | −10,098 |
+| Hash | $28{,}597 + 10{,}584 = 39{,}181$ | 0 | +39,181 |
+
+$V_2$ verifies two inner proofs, so a run saves $2 \cdot 6{,}027 = 12{,}054$
+Processor rows before the PLONK checks of $V_2$ itself, which are not
+written yet: the Horner loop for $v$, about 690 executions of `x_horner3`
+(section [Alternatives Considered](#alternatives-considered)), the six
+constraint checks at $\zeta$, and writing three obligations. The Hash rows
+stay below the Processor rows: profile 14 has 184,177 Hash and 254,169
+Processor rows for one verification, and
+$184{,}177 + 39{,}181 = 223{,}358 < 254{,}169 - 6{,}027 = 248{,}142$.
+
+**Prover.** The prover of $\pi_{j+1}$ commits to three more tuples on $D$.
+Their base-field columns: $W$ six columns in $\mathbb{E}$ for $k = 2$, so
+18; $Z$ eight, so 24; $\mathsf{P}$ nine columns in $\mathbb{F}$, so 9, or 27
+as the obligation format stores them in $\mathbb{E}$ (open item 5). Today
+the trees on $D$ hold 385 main and $3 \cdot 96 = 288$ auxiliary base-field
 columns, besides the quotient segments. Each new Merkle tree on
 $|D| = 2^{22}$ leaves holds $2^{23}$ digests of 40 bytes, 335,544,320 bytes;
-four hold 1.34 GB. The frugal path peaks at 7.10 GB in row 14 of
-`reports/2026-12-23-univariate-relativity.md`. Whether the four trees are
+three hold 1.01 GB. The frugal path peaks at 7.10 GB in row 14 of
+`reports/2026-12-23-univariate-relativity.md`. Whether the three trees are
 alive at that peak is not measured (open item 3).
 
 **Proof size.** The memory holding the proof and its hints, which the test
-prints, grows from 80,088 to 97,024 words with the four obligations, in
-`profiles/obligations-new-dy+m-k2.txt`: 16,936 words at depth 15. The
-authentication paths grow with the depth.
+prints, grows from 79,683 to 95,210 words with the three obligations, in
+`profiles/obligations-final-dy+m-k2-3trees.txt`: 15,527 words at depth 15.
+The authentication paths grow with the depth.
 
 ## Soundness
 
@@ -363,7 +398,7 @@ $\mathbb{E}$:
   $r$ is sampled after the wires.
 - **Permutation.** As in PLONK, about $3kn/|\mathbb{E}|$ for $\beta$ and
   $\gamma$.
-- **Batching with $\lambda$.** $k + 5$ constraint polynomials, $(k + 4)/|\mathbb{E}|$.
+- **Batching the gates with $r$.** $k$ gate polynomials, $(k - 1)/|\mathbb{E}|$; $r$ is sampled after $W$.
 - **The identity at $\zeta$.** Degree about $4 d_y$, so about
   $2^{21}/|\mathbb{E}|$ at the workload.
 
@@ -389,8 +424,9 @@ $\pi_{j+1}$ and at the points of its obligation. The wires hold values
 computed from the inner proofs, which are secret input of $V_2$. So $W$, $z$ and
 $s$ get random multiples of $X^n - 1$ of degree at least the number of
 revealed evaluations, as PLONK and the trace randomizers of Triton VM do.
-$t$ cannot be blinded that way; PLONK splits it into pieces with random
-offsets that cancel, and the pieces would share the root of $t$. The chapter
+The quotients cannot be blinded that way; PLONK splits its quotient into
+pieces with random offsets that cancel, and here the pieces would share the
+root of $Z$. The chapter
 Zero-Knowledge needs a section for this.
 
 ## Alternatives Considered
@@ -402,6 +438,10 @@ Zero-Knowledge needs a section for this.
 - **Copies stacked**: copy $j$ in rows $j n, \ldots, (j+1) n - 1$ of the
   same $a, b, c$. Six polynomials for any $k$, but $\mathsf{P}$, its root and
   $n$ depend on $k$. The driver chose side by side.
+- **One quotient $t$ batched with $\lambda$, as in PLONK**: five fewer
+  columns in total, but a third root and round. A root costs a leaf hash and
+  an authentication path at every query: 53,045 against 46,756 Processor
+  rows at depth 15 (`obligations-final-dy+m-k2-{4,3}trees.txt`).
 - **Custom gates**, such as a Horner gate that reads the next row: fewer
   rows of $\mathcal{C}$, but rows cost almost nothing here, and a rotation of
   the wires adds the point $\zeta\omega$ to their obligation.
@@ -409,14 +449,11 @@ Zero-Knowledge needs a section for this.
 ## Open Items
 
 1. Locators in the PLONK paper for the permutation argument, the protocol,
-   and the blinding of $t$, checked against the linked version.
-2. The verifier of direct obligations in tasm-lib is cheaper (section
-   [A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations)),
-   but with it the design still loses on Processor rows (section
-   [Expected Effect](#expected-effect-on-the-metrics)).
-3. The prover's memory for the four trees: whether they are held at the
+   and the blinding of the quotient, checked against the linked version.
+2. The PLONK checks of $V_2$, to measure the design as a whole.
+3. The prover's memory for the three trees: whether they are held at the
    peak, and whether the frugal path can drop and rebuild them.
-4. The zero-knowledge argument for $t$ and the degrees of the blinding.
+4. The zero-knowledge argument for the quotients and the degrees of the blinding.
 5. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
    columns, which the obligation format stores as nine elements of
    $\mathbb{E}$, 27 words per row instead of 9.
