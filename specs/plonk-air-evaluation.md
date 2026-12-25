@@ -225,84 +225,105 @@ Two tools, on the branches `plonk-air-evaluation` of triton-vm and tasm-lib:
 - tasm-lib, test `profile_plonk_shaped_direct_obligations` (ignored by
   default): proves a program that writes four direct obligations of the
   shapes of step 5, widths 3, 2, 1 and 9 with 1, 2, 1 and 1 points, and the
-  same program writing to standard output, and profiles the tasm verifier on
-  both. At $\log_2 |D| = 15$ the four obligations cost
+  same program writing to standard output instead. It prints the VM profile
+  of the tasm verifier on both. The obligations declare the degree bound
+  $d_y$, or $d_y + m$ with the environment variable `DEGREE_PLUS_M` set. The
+  proof has $\log_2 |D| = 15$ and 84 first-round queries.
 
-| Part of `StarkVerify` | Processor | OpStack | Ram | Hash |
-| :--- | ---: | ---: | ---: | ---: |
-| Main loop over the first-round queries (`term_all`) | 141,624 | 130,872 | 30,996 | 0 |
-| Opening the rows (`obligation_rounds_openings`) | 78,643 | 61,318 | 10,047 | 35,616 |
-| Plan, setup and direct batch (`obligation_rounds`) | 9,283 | 9,466 | 2,589 | 12 |
-| **Total** | **229,550** | **201,656** | **43,632** | **35,628** |
+The outputs are in `profiles/` of this repository, which Git ignores:
+`obligations-{old,new}-{dy,dy+m}.txt`, where *old* is tasm-lib
+`e2a5acd6` and *new* is the cheaper verifier of section
+[A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations).
+`profiles/obligation_cost.py <file>` subtracts the profile without
+obligations from the profile with them, per subroutine. Its rows, per
+verification:
 
-The memory holding the proof and its hints grows from 79,588 to 96,655
-words.
+| Code, degree bound | `obligation_rounds` | `obligation_rounds_openings` | `obligation_rounds_term_all` | Total Processor | Total OpStack | Total Hash |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| old, $d_y$ | 9,283 | 78,643 | 141,540 | 229,550 | 201,656 | 35,628 |
+| old, $d_y + m$ | 9,283 | 78,643 | 131,628 | 220,022 | 194,084 | 35,822 |
+| new, $d_y$ | 10,782 | 32,637 | 93,996 | 137,499 | 113,190 | 35,628 |
+| new, $d_y + m$ | 10,782 | 32,637 | 45,108 | 88,995 | 71,346 | 35,822 |
 
-The evaluation of the AIR that the obligations would replace costs, in
-profile 14 of the report of idea I5, 48,578 Processor, 75,097 OpStack and
-30,777 Ram rows per verification. **With the current verifier of direct
-obligations, the design is a large loss.** Most of the cost is not
-inherent:
+The first three columns are Processor rows.
 
-- The degree correction computes a power of the query point per query and
-  obligation with `xfe_mod_pow_u32` (`geometric`, 36,120 Processor rows here).
-  With the degree bounds of section [The IOP](#the-iop), the correction is the
-  identity and the power is not needed.
-- The rows are hashed with the generic `hash_varlen` (44,688 Processor rows),
-  where the main table uses absorptions of static size.
-- The columns are combined with the powers of $\tau$ in a loop
-  (`combine`, 31,920 Processor rows), where `x_horner3` combines three
-  columns per instruction.
-- All four obligations share the point $\zeta$, so one inverse of
-  $x - \zeta$ per query point $x$ serves all of them.
+For comparison, the evaluation of the AIR,
+`tasmlib_verifier_master_table_air_constraint_evaluation` in profile 14 of
+the report of idea I5 (`profiles/14-vm.md` of that worktree), costs 48,578
+Processor and 75,097 OpStack rows per verification.
 
-What is left is the Merkle paths, one per obligation and query, and a few
-instructions per obligation and query. With $84$ queries, 4 obligations and
-depth 22, the paths alone are $84 \cdot 4 \cdot 22 = 7{,}392$ executions of
-`merkle_step` per verification.
+## A Cheaper Verifier of Obligations
+
+The change to `tasm-lib:tasm-lib/src/verifier/obligations.rs`, on the branch
+`plonk-air-evaluation`, keeps the protocol and the transcript and changes how
+the tasm verifier computes two things.
+
+- **The term of a column in the main loop.** For a column with weight
+  $\kappa$, combination challenge $\tau$, points $x_i$ with barycentric
+  weights $w_i$ and combined values $V_i$, the snippet computes once, after the
+  last challenge, $c_{i,l} := \kappa w_i \tau^l$ for $l$ below the width and
+  $n_i := -\kappa w_i V_i$. Per query, the term of the column is
+  $G \cdot \sum_i (\sum_l c_{i,l} u_l + n_i)/(x - x_i)$, the same sum
+  expanded, with one `xx_dot_step` per entry $u_l$ of the opened row. The
+  factor $G$ of the degree correction is skipped when its exponent is 1, which
+  the degree bound $d_y + m$ gives. The old code combined the row with
+  $\tau$ in a loop, multiplied per point, and called `xfe_mod_pow_u32` per
+  query and column, with every variable in static memory.
+- **The authentication of the opened rows.** The old code hashed each row
+  with the generic `hash_varlen`. The new code has one loop per remainder $r$
+  of the row length modulo the rate of Tip5: it absorbs the full chunks from
+  memory and the last $r$ words with the padding from a buffer, as
+  `VerifyTableRows` does for the rows of the main table.
+
+The obligation rounds keep their code. The test
+`direct_obligations_of_every_row_length_modulo_the_rate` checks widths 1 to
+10, which give every remainder, in both verifiers, and that a changed opened
+value fails at the root check (error 713) when the nondeterminism is honest.
+The agreement proof, `tasm-lib:tasm-lib/src/verifier/agreement.md`, says why
+the expanded sum and the new hashing agree with the Rust verifier.
+
+**Where the remaining rows go**, for "new, $d_y + m$", from
+`profiles/obligations-new-dy+m.txt`:
+
+| Part | Processor |
+| :--- | ---: |
+| `term_col_loop`, the term of 4 columns at 84 queries | 33,600 (of which `term_points` 20,496, of which `dot_loop` 5,712) |
+| `term_all` outside `term_col_loop` | 11,508 |
+| `open_loop`: hashing and authenticating 4 × 84 rows | 32,459 (of which `traverse`, the `merkle_step` loop, 10,080) |
+| `obligation_rounds`: setup, plan, direct batch, weights | 10,782 |
+
+`traverse` is $4 \cdot 84 \cdot 15 \cdot 2 = 10{,}080$ rows: two
+instructions per level of a tree of depth 15.
 
 ## Expected Effect on the Metrics
 
-*Estimates, not measured. They assume the verifier of direct obligations is
-first made cheap as described above, at about 50 Processor and 40 OpStack
-rows per obligation and query, plus the Merkle paths at 2 Processor rows
-per level, as in the measurement.* Per run of $V_2$, which verifies two
-proofs:
+At the workload, the trees have depth 22 instead of 15. `traverse` then has
+$4 \cdot 84 \cdot 22 \cdot 2 = 14{,}784$ rows instead of 10,080, and the
+Hash table $4 \cdot 84 \cdot 22 \cdot 6 = 44{,}352$ rows of `merkle_step`
+instead of $30{,}240$. With everything else as measured, one verification of a
+proof with the four obligations costs $88{,}995 + 4{,}704 = 93{,}699$
+Processor rows, against 48,578 for the evaluation of the AIR that $V_2$
+drops. **The cheaper verifier still loses on Processor rows**: per run of
+$V_2$, $2 \cdot 93{,}699 = 187{,}398$ against $2 \cdot 48{,}578 = 97{,}156$.
+On OpStack rows it is about even: $2 \cdot 71{,}346 = 142{,}692$ against
+$2 \cdot 75{,}097 = 150{,}194$. These two sums leave out the PLONK verifier
+in $V_2$ itself, which does not exist yet.
 
-| Table | Removed: two evaluations of the AIR | Added: PLONK verifier | Added: two times four obligations | Net |
-| :--- | ---: | ---: | ---: | ---: |
-| Processor | −97,000 | +1,500 | +63,000 | ≈ −32,000 |
-| OpStack | −150,000 | +1,000 | +27,000 | ≈ −122,000 |
-| Hash | 0 | +100 | +95,000 | ≈ +95,000 |
+**Prover.** The prover of $\pi_{j+1}$ commits to four more tuples on $D$.
+Their base-field columns: $(a, b, c)$ three columns in $\mathbb{E}$, so 9;
+$(z, s)$ 6; $t$ 3; $\mathsf{P}$ nine columns in $\mathbb{F}$, so 9, or 27 as
+the obligation format stores them in $\mathbb{E}$ (open item 5). Today the
+trees on $D$ hold 385 main and $3 \cdot 96 = 288$ auxiliary base-field
+columns, besides the quotient segments. Each new Merkle tree on
+$|D| = 2^{22}$ leaves holds $2^{23}$ digests of 40 bytes, 335,544,320 bytes;
+four hold 1.34 GB. The frugal path peaks at 7.10 GB in row 14 of
+`reports/2026-12-23-univariate-relativity.md`. Whether the four trees are
+alive at that peak is not measured (open item 3).
 
-The Hash row counts 6 rows per `merkle_step` and one absorption per leaf.
-From row 14 of the report of idea I5, the heights would become about
-Processor and JumpStack 476k, OpStack 400k, Ram 350k and Hash 380k. The
-maximal row count $H$ falls from 521,703 to about 476,000, by about 9 %,
-and the padded height stays $2^{19}$. The Program table also shrinks, by the
-code of the evaluation of the AIR, but it is not the bottleneck.
-
-**Prover.** The prover of $\pi_{j+1}$ commits to four more tuples on $D$:
-27 more base-field columns of low-degree extension, against 385 main, 288
-auxiliary and about 15 quotient columns today, and four more Merkle trees of
-$2^{22}$ leaves. Each such tree holds $2^{23}$ digests of 40 bytes, 335 MB.
-On the frugal path, whose peak memory is 7.10 GB in row 14, four trees add up
-to 1.34 GB if they are held at the peak. The hashing of the four trees adds
-about 8 to 10 permutations per row of $D$ to about 73 today. Prover time
-would likely degrade by more than the noise margin of 3 %, and memory by more
-than 1 %.
-
-**Consequence.** Alone, the change improves $H$ but probably degrades
-$T_\mathsf{C}$, $T_\mathsf{F}$, $M_\mathsf{C}$ and $M_\mathsf{F}$, so it
-does not improve performance by rule 2 and does not meet the merge gate of
-allowance A6. It pays when the drop of $H$ helps halve the padded height,
-the goal of $2^{18}$, where the prover's time and memory halve as well.
-Processor at about 476k is the remaining obstacle there, with the STIR
-verifier as its largest part.
-
-**Proof size.** Four more Merkle trees opened at every first-round query.
-At $\log_2 |D| = 15$ the four obligations added 17,067 words, about 136 KB;
-at depth 22 more. The bound of rule 2 is 50 %.
+**Proof size.** The memory holding the proof and its hints, which the test
+prints, grows from 79,433 to 96,265 words with the four obligations, in
+`profiles/obligations-new-dy+m.txt`: 16,832 words at depth 15. The
+authentication paths grow with the depth.
 
 ## Soundness
 
@@ -367,9 +388,10 @@ Zero-Knowledge needs a section for this.
 
 1. Locators in the PLONK paper for the permutation argument, the protocol,
    and the blinding of $t$, checked against the linked version.
-2. A cheaper verifier of direct obligations in tasm-lib, without which the
-   design loses (section [Measurements](#measurements)). This is a change of
-   its own and benefits every use of obligations.
+2. The verifier of direct obligations in tasm-lib is cheaper (section
+   [A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations)),
+   but with it the design still loses on Processor rows (section
+   [Expected Effect](#expected-effect-on-the-metrics)).
 3. The prover's memory for the four trees: whether they are held at the
    peak, and whether the frugal path can drop and rebuild them.
 4. The zero-knowledge argument for $t$ and the degrees of the blinding.
@@ -379,13 +401,14 @@ Zero-Knowledge needs a section for this.
 
 ## Questions for the Driver
 
-1. You expected six polynomial commitments. This design commits to six
-   polynomials, $a, b, c, z, s, t$, under three roots, plus the fixed root of
-   $\mathsf{P}$. Is that the count you meant, or did you count roots?
-2. Stacking the copies (six polynomials for any $k$, $\mathsf{P}$ per $k$)
-   or wires side by side ($3k + 3$ polynomials, one $\mathsf{P}$)?
-3. Should the cheaper verifier of direct obligations (open item 2) come first,
-   as its own change? I19's gains depend on it.
-4. The estimates say I19 alone improves $H$ but degrades prover time and
-   memory. Should it go on toward measurement anyway, as one step toward
-   padded height $2^{18}$?
+1. Answered: six committed polynomials, $a, b, c, z, s, t$.
+2. How are the $k$ copies of the circuit laid out? For $k = 2$ and a copy
+   of $n_1$ gates: **stacked**, copy 1 takes rows $0, \ldots, n_1 - 1$ and
+   copy 2 rows $n_1, \ldots, 2 n_1 - 1$ of the same $a, b, c$, so
+   $n = 2 n_1$, still six polynomials, and $\mathsf{P}$ is the fixed circuit
+   for $k = 2$. **Side by side**, copy 1 uses wires $a_1, b_1, c_1$ and copy
+   2 wires $a_2, b_2, c_2$ on the same $n_1$ rows, so $n = n_1$ and
+   $\mathsf{P}$ is the circuit for one copy, but there are
+   $3k + 3 = 9$ polynomials. This design stacks.
+3. Should the cheaper verifier of direct obligations go on as its own
+   change? It benefits every use of obligations.
