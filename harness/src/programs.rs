@@ -55,7 +55,8 @@
 //! relations hold, reading the records, and writes three evaluation
 //! obligations. The nondeterminism holds the PLONK proof: the two roots as
 //! secret input, after anything `StarkVerify` reads, the values in memory at
-//! [`PLONK_VALUES_ADDRESS`], and the witnesses of the obligations. The claim
+//! [`PLONK_VALUES_ADDRESS`], the blinder of each copy in its record, and the
+//! witnesses of the obligations. The claim
 //! holds the obligations. The parameters of the PLONK proof come from
 //! [`plonk`]. The single verifier does not change.
 
@@ -67,7 +68,7 @@ use tasm_lib::prelude::TasmObject;
 use tasm_lib::triton_vm::example_programs::FIBONACCI_SEQUENCE;
 use tasm_lib::triton_vm::prelude::*;
 #[cfg(feature = "plonk-air")]
-use tasm_lib::verifier::plonk::{checks::PlonkChecks, prover, prover::Circuit};
+use tasm_lib::verifier::plonk::{air_inputs::record, checks::PlonkChecks, prover, prover::Circuit};
 use tasm_lib::verifier::stark_verify::StarkVerify;
 
 /// The addresses of the proof hints of the first and the second proof that a
@@ -419,11 +420,22 @@ impl SecretWitness for TwoToOneVerifierWitness {
             let mut nondeterminism = nondeterminism;
             let proof = self.plonk_proof();
             nondeterminism.individual_tokens.extend(proof.tokens());
-            for (i, value) in proof.values.iter().enumerate() {
-                for (k, &c) in value.coefficients.iter().enumerate() {
-                    let address = PLONK_VALUES_ADDRESS + 3 * i as u64 + k as u64;
-                    nondeterminism.ram.insert(bfe!(address), c);
-                }
+            let write_xfe =
+                |ram: &mut std::collections::HashMap<_, _>, address: u64, x: XFieldElement| {
+                    for (k, &c) in x.coefficients.iter().enumerate() {
+                        ram.insert(bfe!(address + k as u64), c);
+                    }
+                };
+            for (j, &blinder) in proof.blinders.iter().enumerate() {
+                let address = AIR_RECORD_ADDRESSES[j] + record::BLINDER as u64;
+                write_xfe(&mut nondeterminism.ram, address, blinder);
+            }
+            for (i, &value) in proof.values.iter().enumerate() {
+                write_xfe(
+                    &mut nondeterminism.ram,
+                    PLONK_VALUES_ADDRESS + 3 * i as u64,
+                    value,
+                );
             }
             nondeterminism.with_obligations(proof.witnesses.to_vec())
         };
