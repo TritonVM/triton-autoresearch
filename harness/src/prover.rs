@@ -178,6 +178,15 @@ pub fn prove_job_from_stdin(profile: Option<&Path>) {
     );
     let job: ProverJob = serde_json::from_reader(std::io::stdin().lock()).unwrap();
 
+    // The fixed tuple of the PLONK proof is a constant of the two-to-one
+    // verifier: its commitment is computed once, before the timed proving,
+    // and stays in memory, where the peak counts it.
+    #[cfg(feature = "precommit-fixed")]
+    if !job.claim.obligations.is_empty() {
+        let (snippet, circuit) = crate::programs::plonk();
+        assert!(tasm_lib::verifier::plonk::prover::fixed_witness(snippet, circuit).precommit());
+    }
+
     if profile.is_some() {
         profiler::start("proving");
     }

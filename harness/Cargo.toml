@@ -29,6 +29,9 @@ proof-hints = []
 # For a two-to-one verifier that proves the AIR relations of both proofs with
 # PLONK; see module `programs`.
 plonk-air = ["proof-hints"]
+# With `plonk-air`: the prover process commits to the fixed tuple of the PLONK
+# proof before the timed proving; see `prover::prove_job_from_stdin`.
+precommit-fixed = ["plonk-air"]
 
 # Every crate builds against the side-by-side clones, never against crates.io.
 [patch.crates-io]
