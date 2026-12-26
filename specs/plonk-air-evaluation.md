@@ -8,6 +8,13 @@ documentation of tasm-lib's module `verifier::plonk`,
 `tasm-lib:tasm-lib/src/verifier/plonk.md`; this page summarizes them.
 Section [Open Items](#open-items) lists what is not settled.
 
+**Status: back to step 3 of the process** (section
+[Measured Result](#measured-result)). The change lowers the maximal row count
+by 3.14 %, but degrades both prover times by 12 % and both peak memories by
+13 % and 39 %, through the prover's commitments to the witnesses of the
+obligations; and the soundness theorem gives no bound in the proven regime at
+padded height $2^{19}$.
+
 ## Source
 
 - Row I19 of the table *Ideas* of `AUTORESEARCH.md`: one PLONK IOP for both
@@ -440,13 +447,13 @@ measured.
 **Prover.** The prover of $\pi_{j+1}$ commits to three more tuples on $D$.
 Their base-field columns: $W$ six columns in $\mathbb{E}$ for $k = 2$, so
 18; $Z$ eight, so 24; $\mathsf{P}$ nine columns in $\mathbb{F}$, so 9, or 27
-as the obligation format stores them in $\mathbb{E}$ (open item 5). Today
+as the obligation format stores them in $\mathbb{E}$ (open item 4). Today
 the trees on $D$ hold 385 main and $3 \cdot 96 = 288$ auxiliary base-field
 columns, besides the quotient segments. Each new Merkle tree on
 $|D| = 2^{22}$ leaves holds $2^{23}$ digests of 40 bytes, 335,544,320 bytes;
 three hold 1.01 GB. The frugal path peaks at 7.10 GB in row 14 of
-`reports/2026-12-23-univariate-relativity.md`. Whether the three trees are
-alive at that peak is not measured (open item 3).
+`reports/2026-12-23-univariate-relativity.md`. Row 20 of section
+[Measured Result](#measured-result) measures them.
 
 **Proof size.** The memory holding the proof and its hints, which the test
 prints, grows from 79,683 to 95,210 words with the three obligations, in
@@ -462,30 +469,40 @@ found no collision of Tip5. Then both inputs satisfy the AIR relation,
 except with probability $\varepsilon_1$ over $\beta, \gamma, r$ and
 $\varepsilon_2$ over $\zeta$:
 
-$$ \varepsilon_1 = \ell_W \frac{9kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y + 1}{|\mathbb{E}|} , $$
+$$ \varepsilon_1 = \ell_W \frac{6kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y + 1}{|\mathbb{E}|} . $$
 
-where $\ell_W, \ell_Z \leqslant \ell$ bound the number of witnesses of the
-obligations of $W$ and $Z$. The fixed tuple $\mathsf{P}$ has one witness,
-since it is an exact codeword and $(1 - \delta)|D| > d_y + 1$ in both
-regimes. The terms of $\varepsilon_1$ are the wiring ($9kn$: $6kn$ for a
-vanishing factor of the accumulator, $3kn$ for the product identity), the
-batching of the gates with $r$ ($k - 1$), and the binding of the inputs
-($kN' - 1$). At the workload, $k = 2$, $n = 2^{14}$, $N' = 1034$ and
-$d_y = 2^{20}$; with $\log_2 \ell = 20.10$ at padded height $2^{19}$ in the
-proven regime, computed by `Params::optimal` of
-`triton-vm:triton-vm/src/stark/soundness_doc.rs`,
-$\log_2 \varepsilon_1 = -153.72$ and $\log_2 \varepsilon_2 = -128.99$; in
-the conjectured regime, with $\log_2 \ell = 19.40$, $-154.42$ and $-130.39$.
-Both lie below the round-by-round error of the proof of $V_2$, $2^{-84}$ in
-the proven regime.
+$\ell_W$ and $\ell_Z$ bound the tuples of polynomials of degree less than
+$d_y + 1$ and $d_y + 2$, the degree bounds of the obligations of $W$ and $Z$,
+that agree with the committed words on a $1 - \delta$ fraction of $D$. These
+lists are fixed when the roots are, before the challenges; the witnesses of
+the obligations lie in them. The fixed tuple $\mathsf{P}$ has one witness.
+The terms of $\varepsilon_1$ are the wiring ($6kn$: $3kn$ for a vanishing
+factor of the accumulator, $3kn$ for the product identity), the batching of
+the gates with $r$ ($k - 1$), and the binding of the inputs ($kN' - 1$).
+
+At the workload, $k = 2$, $n = 2^{14}$, $N' = 1034$, $|D| = 2^{22}$ and
+$d_y = 2^{20}$. The STIR optimization of
+`triton-vm:triton-vm/src/stark/soundness_doc.rs` chooses $\eta = 2^{-21}$ in
+the proven and $\eta = 2^{-4.10}$ in the conjectured regime at padded height
+$2^{19}$. A throwaway probe of that file, with the bounds of the
+documentation, gives:
+
+| Regime | $\log_2 \ell_W$ | $\log_2 \ell_Z$ | $\log_2 \varepsilon_1$ | $\log_2 \varepsilon_2$ | $\log_2 \varepsilon_\mathsf{rbr}$ of the proof of $V_2$ |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Proven | 42.00 | none | $-132.40$ | none | $-84.00$ |
+| Conjectured | 19.06 | 19.06 | $-155.34$ | $-131.07$ | $-142.01$ |
+
+In the proven regime, $\eta = 2/|D|$ leaves $|D|/2 + 1$ agreeing points, too
+few for the Johnson-type bound on polynomials of degree less than $d_y + 2$.
+The same $\eta$ is not larger than $2/|D|$, which the chapter Obligation
+Soundness of univariate relativity requires; that chapter's bounds thus do
+not cover padded height $2^{19}$ either. In the conjectured regime,
+$\varepsilon_2$ exceeds the round-by-round error of the proof of $V_2$ by 11
+bits.
 
 This changes no round of the IOP of Triton VM and no constant of the chapter
 Soundness: $\lambda$ stays 80 in the proven and 136.31 in the conjectured
-regime. What changes is the relation that a proof of $V_2$ attests: $V_2$
-accepts the inner proofs if the AIR relation holds for both inputs, up to
-the errors above, given that the obligations of its claim hold, and the proof
-of $V_2$ decides them with the error of the chapter Obligation Soundness.
-The same documentation extends the agreement of the verifiers to $V_2$.
+regime. What changes is the relation that a proof of $V_2$ attests.
 
 ## Completeness
 
@@ -502,10 +519,13 @@ $\log_2 \varepsilon_\mathsf{C}$ of Triton VM stays below $-80$.
 The proof of $V_2$ reveals, about the committed polynomials, the values of
 the obligations, which are part of its claim, and the rows at its $t_0 = 84$
 first-round queries. The prover adds to each wire, and to $z$ and $s$, a
-multiple $b \cdot Z_H$ with $b$ uniform of degree less than 171. A wire is
-revealed at most at $t_0 + 1$ points, and $z$ and $s$ are determined at most
-at $2t_0 + 2 = 170$ points, $x$ and $\omega x$ for the queries and $\zeta$,
-$\zeta\omega$, all outside $H$, so their values there are uniform. The
+multiple $b \cdot Z_H$ with $b$ uniform of degree less than 172. A wire is
+revealed at most at $t_0 + 2$ points, and $z$ and $s$ at most at
+$2t_0 + 3 = 171$ points, $x$ and $\omega x$ for the queries and $\zeta$,
+$\zeta\omega$, $\zeta\omega^2$ (the quotients at $\zeta\omega$ read $z$ and
+$s$ at $\zeta\omega^2$), all outside $H$, so their values there are uniform.
+The one coefficient to spare keeps the rows that authentication paths hash,
+but do not open, undetermined by the revealed values. The
 quotients at a revealed point are functions of these values, of $\mathsf{P}$,
 of the challenges, and, for $t_{s,2}$, of $v$. Without blinders, $s(\zeta)$
 and $t_{s,2}(\zeta)$ in the claim would determine $v$, a function of the
@@ -514,7 +534,7 @@ $b_j$, absorbed before $r$, and $v$ holds $r^{N'-1} b_0 + r^{2N'-1} b_1$,
 which makes it uniform. The chapter Zero-Knowledge of triton-vm does not
 treat obligations; the argument assumes that the proof of $V_2$ reveals the
 committed words of a direct obligation only at its first-round queries
-(open item 3).
+(open item 5).
 
 ## Alternatives Considered
 
@@ -533,25 +553,75 @@ committed words of a direct obligation only at its first-round queries
   rows of $\mathcal{C}$, but rows cost almost nothing here, and a rotation of
   the wires adds the point $\zeta\omega$ to their obligation.
 
+## Measured Result
+
+Rows 17 to 20 of `measurements/avorai-k48.md`, on the machine `avorai-k48`
+(i9-12900K, 24 threads, Rayon 24, rustc 1.97.1), with the harness
+`0a464992`. Rows 17 and 19 are the predecessor of univariate relativity
+(triton-vm `2792b852`, tasm-lib `4ebb4e27`, feature `proof-hints`); row 18
+the candidate (`59ec58e5`, `2032ce65`, feature `plonk-air`); row 20 the
+candidate after the fix of the prover described below (`b6986b54`,
+`cfa23be4`). The ratios are computed against the mean of rows 17 and 19.
+
+| Metric | Row 17 | Row 19 | Row 18 | Ratio | Row 20 | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Time, caching (s) | 30.40 | 31.23 | 46.10 | +49.6 % | 34.54 | +12.1 % |
+| Memory, caching (GB) | 28.40 | 28.42 | 35.41 | +24.6 % | 32.06 | +12.8 % |
+| Time, frugal (s) | 32.31 | 32.96 | 48.14 | +47.5 % | 36.68 | +12.4 % |
+| Memory, frugal (GB) | 7.02 | 7.00 | 12.79 | +82.5 % | 9.71 | +38.5 % |
+| Maximal row count | 518183 | 518183 | 501911 | −3.14 % | 501911 | −3.14 % |
+| Proof size (bytes) | 757408 | 757408 | 958296 | +26.5 % | 963256 | +27.2 % |
+
+The row count improves: the Processor and JumpStack Tables, now the
+bottleneck at 501,911 rows, falls below the OpStack Table of the predecessor, 518,183; the padded
+height stays $2^{19}$. Every other step of the prover costs the same on
+both sides, by the prover profiles of rows 17 and 18. The difference is the
+new step *obligations* of the prover of univariate relativity: 15.92 s and
+6.3 GiB in row 18, which no earlier measurement ran, since the predecessor's
+workload has no obligations. It hashed the $2^{22}$ rows of each witness on
+one thread and copied the codewords and trees of the direct obligations.
+triton-vm `5817f099`, on `univariate-relativity`, hashes them in parallel
+without the copies. In row 20, the step takes 3.64 s and 2.1 GiB on the
+frugal path, of which 3.04 s and 2.1 GiB commit to the 23 columns in
+$\mathbb{E}$ of the three witnesses on $|D| = 2^{22}$ points: their
+codewords, 2.3 GB, and their Merkle trees.
+
+The rule of improvement allows at most 3 % more time and 1 % more memory,
+0.07 GB on the frugal path. So the change goes back to step 3. The
+implementation ideas that remain:
+
+1. **Commit without storing the codewords.** Hash each row as it is
+   computed, keep only the upper levels of the trees, and recompute the rows
+   and lower subtrees of the opened queries from the polynomials, whose
+   degree is less than $2^{17}$. The fixed tuple $\mathsf{P}$ needs its tree
+   only at the opened queries.
+2. **Close the gap in the proven regime.** Degree bounds of at most $d_y$
+   put the witnesses into $\mathsf{RS}[D, d_y]$, with list size $2^{20}$, at
+   the cost of the degree correction of the obligations in the verifier.
+3. **Lower $\varepsilon_2$ in the conjectured regime** by a second point
+   $\zeta'$.
+
 ## Implementation
 
 | Repository | Branch | Commits |
 | :--- | :--- | :--- |
-| triton-vm | `plonk-air-evaluation`, on `univariate-relativity` | `af1efc67` `Stark::trace_domain_len`; `59ec58e5` `air_circuit::AIR_CIRCUIT` |
-| tasm-lib | `plonk-air-evaluation`, on `cheaper-obligation-verifier` | `6005c32a` the profile of section [Measurements](#measurements); `5da06249` `PlonkChecks`; `72814d0e` `StarkVerify::deferring_air` and `plonk::air_inputs`; `c13f74eb` `PlonkChecks` reads the records; `6d84d023` the circuit and the prover; `2e8a12e1` the variable zero; `f9161050` the blinders; `dcd0194b` the documentation |
+| triton-vm | `univariate-relativity` | `5817f099` the parallel commitment to the witnesses of obligations |
+| triton-vm | `plonk-air-evaluation`, on `univariate-relativity` | `a1e0ef38` `Stark::trace_domain_len`; `b6986b54` `air_circuit::AIR_CIRCUIT` |
+| tasm-lib | `plonk-air-evaluation`, on `cheaper-obligation-verifier` | `6005c32a` the profile of section [Measurements](#measurements); `5da06249` `PlonkChecks`; `72814d0e` `StarkVerify::deferring_air` and `plonk::air_inputs`; `c13f74eb` `PlonkChecks` reads the records; `6d84d023` the circuit and the prover; `2e8a12e1` the variable zero; `f9161050` the blinders; `dcd0194b` and `2032ce65` the documentation; `cfa23be4` 172 blinding coefficients; then the documentation of the readers' findings |
 | triton-autoresearch | `plonk-air-evaluation` | the feature `plonk-air` of the harness and this specification |
-
-The report `reports/2026-12-26-plonk-air-evaluation.md` measures the
-candidate, univariate relativity with the cheaper verifier of obligations
-and this change, against the predecessor of univariate relativity.
 
 ## Open Items
 
-1. The prover's memory for the three trees: whether the frugal path can drop
-   and rebuild them.
-2. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
+1. The prover's time and memory for the three trees (section
+   [Measured Result](#measured-result)).
+2. The proven regime at padded height $2^{19}$: no list bound for the
+   witnesses of $Z$, and $\eta = 2/|D|$ also below what the chapter
+   Obligation Soundness requires (section [Soundness](#soundness)).
+3. In the conjectured regime, $\varepsilon_2 = 2^{-131.07}$ exceeds the
+   round-by-round error of the proof of $V_2$, $2^{-142.01}$.
+4. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
    columns, which the obligation format stores as nine elements of
    $\mathbb{E}$, 27 words per row instead of 9.
-3. The chapter Zero-Knowledge of triton-vm does not treat obligations, and
+5. The chapter Zero-Knowledge of triton-vm does not treat obligations, and
    obligations that are not direct get rounds that reveal more points than
    the blinding covers.
