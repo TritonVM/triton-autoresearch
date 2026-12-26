@@ -403,7 +403,7 @@ impl SecretWitness for TwoToOneVerifierWitness {
             .iter()
             .map(|w| {
                 let num_points = u32::try_from(w.points.len()).unwrap();
-                w.obligation(snippet.degree_bound_dy + num_points).unwrap()
+                w.obligation(snippet.degree_bound_dy - 2 + num_points).unwrap()
             })
             .collect();
         Claim::about_program(&self.program()).with_obligations(obligations)

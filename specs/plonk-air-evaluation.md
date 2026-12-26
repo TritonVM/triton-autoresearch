@@ -232,9 +232,12 @@ $r$ can batch them. PLONK's opening proofs are replaced by the obligations,
 and its split of quotients into pieces of degree $n$ is not needed, since an
 obligation may have any degree bound up to $d_y$ plus its number of points.
 
-**Degree bounds.** Every obligation declares the degree bound $d_y + m$, for
-$m$ its number of points. Its quotient then has degree bound exactly $d_y$,
-and its degree correction is the identity. PLONK needs only that the
+**Degree bounds.** Every obligation declares the degree bound $d_y$. Its
+quotient, for $m$ points, has degree bound $d_y - m$, and the obligation
+verifier corrects it to $d_y$ with the factor $G(\psi x, m + 1)$. The degree
+bound $d_y + m$ would make that factor 1, but leaves the witnesses without a
+list bound in the proven regime at padded height $2^{19}$ (section
+[Soundness](#soundness)). PLONK needs only that the
 identities of step 3 are polynomial identities of bounded degree; a bound of
 about $(3k + 1) d_y$ instead of about $(3k + 1) n$ changes the error of each
 from about $7 \cdot 2^{14}/|\mathbb{E}|$ to about $7 \cdot 2^{22}/|\mathbb{E}|$
@@ -469,11 +472,10 @@ found no collision of Tip5. Then both inputs satisfy the AIR relation,
 except with probability $\varepsilon_1$ over $\beta, \gamma, r$ and
 $\varepsilon_2$ over $\zeta$:
 
-$$ \varepsilon_1 = \ell_W \frac{6kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y + 1}{|\mathbb{E}|} . $$
+$$ \varepsilon_1 = \ell_W \frac{6kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y - 7}{|\mathbb{E}|} . $$
 
 $\ell_W$ and $\ell_Z$ bound the tuples of polynomials of degree less than
-$d_y + 1$ and $d_y + 2$, the degree bounds of the obligations of $W$ and $Z$,
-that agree with the committed words on a $1 - \delta$ fraction of $D$. These
+$d_y$, the degree bound of the obligations of $W$ and $Z$, that agree with the committed words on a $1 - \delta$ fraction of $D$. These
 lists are fixed when the roots are, before the challenges; the witnesses of
 the obligations lie in them. The fixed tuple $\mathsf{P}$ has one witness.
 The terms of $\varepsilon_1$ are the wiring ($6kn$: $3kn$ for a vanishing
@@ -489,14 +491,20 @@ documentation, gives:
 
 | Regime | $\log_2 \ell_W$ | $\log_2 \ell_Z$ | $\log_2 \varepsilon_1$ | $\log_2 \varepsilon_2$ | $\log_2 \varepsilon_\mathsf{rbr}$ of the proof of $V_2$ |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Proven | 42.00 | none | $-132.40$ | none | $-84.00$ |
+| Proven | 20.00 | 20.00 | $-154.40$ | $-129.19$ | $-84.00$ |
 | Conjectured | 19.06 | 19.06 | $-155.34$ | $-131.07$ | $-142.01$ |
 
-In the proven regime, $\eta = 2/|D|$ leaves $|D|/2 + 1$ agreeing points, too
-few for the Johnson-type bound on polynomials of degree less than $d_y + 2$.
-The same $\eta$ is not larger than $2/|D|$, which the chapter Obligation
-Soundness of univariate relativity requires; that chapter's bounds thus do
-not cover padded height $2^{19}$ either. In the conjectured regime,
+In the proven regime, $\eta = 2/|D|$ leaves $A = |D|/2 + 1$ agreeing points.
+The Johnson-type bound $|D|(A - B)/(A^2 - |D| B)$ on tuples of degree less
+than $B$ is below $2^{20}$ for $B = d_y$, $2^{42}$ for $B = d_y + 1$, and
+does not apply for $B = d_y + 2$, where $A^2 < |D| B$. With the degree bounds
+$d_y + m$ of the first implementation (rows 18 and 20 of section
+[Measured Result](#measured-result)), the theorem gave no bound in the
+proven regime; the degree bound $d_y$ closes that gap. The chapter
+Obligation Soundness of univariate relativity requires $\eta > 2/|D|$, which
+$\eta = 2/|D|$ violates; the chapter uses it only for
+$\delta < 1 - \sqrt{\rho}$, which holds for $\eta = 2/|D|$ too (open item
+of tasm-lib's `plonk.md`). In the conjectured regime,
 $\varepsilon_2$ exceeds the round-by-round error of the proof of $V_2$ by 11
 bits.
 
