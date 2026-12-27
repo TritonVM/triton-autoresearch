@@ -183,8 +183,19 @@ pub fn prove_job_from_stdin(profile: Option<&Path>) {
     // and stays in memory, where the peak counts it.
     #[cfg(feature = "precommit-fixed")]
     if !job.claim.obligations.is_empty() {
-        let (snippet, circuit) = crate::programs::plonk();
-        assert!(tasm_lib::verifier::plonk::prover::fixed_witness(snippet, circuit).precommit());
+        // the circuits of the pair whose root the claim's obligation of `P` has
+        let plonk = crate::programs::plonk();
+        let root = job.claim.obligations.last().unwrap().root;
+        let i = plonk
+            .snippet
+            .roots
+            .iter()
+            .position(|&(_, r)| r == root)
+            .unwrap();
+        let circuit = &plonk.circuits[i].1;
+        let witness =
+            tasm_lib::verifier::plonk::prover::fixed_witness(&plonk.snippet, [circuit, circuit]);
+        assert!(witness.precommit());
     }
 
     if profile.is_some() {

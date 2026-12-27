@@ -68,7 +68,13 @@ use tasm_lib::prelude::TasmObject;
 use tasm_lib::triton_vm::example_programs::FIBONACCI_SEQUENCE;
 use tasm_lib::triton_vm::prelude::*;
 #[cfg(feature = "plonk-air")]
-use tasm_lib::verifier::plonk::{air_inputs::record, checks::PlonkChecks, prover, prover::Circuit};
+use tasm_lib::verifier::plonk::{
+    air_inputs::{key_code, record},
+    checks::{PlonkChecks, pair_code},
+    deferred::{Key, Shape, Term},
+    prover,
+    prover::Circuit,
+};
 use tasm_lib::verifier::stark_verify::StarkVerify;
 
 /// The addresses of the proof hints of the first and the second proof that a
@@ -91,29 +97,79 @@ pub const PLONK_VALUES_ADDRESS: u64 = (3 << 30) + (2 << 16);
 /// the low-degree test of a proof of this padded height. The workload has it.
 /// For another padded height, the obligations get rounds.
 #[cfg(feature = "plonk-air")]
-pub const PLONK_PADDED_HEIGHT: usize = 1 << 19;
+pub const PLONK_PADDED_HEIGHT: usize = 1 << 18;
 
 /// The parameters of the PLONK proof of the two-to-one verifier, with the
-/// feature `plonk-air`: the snippet `PlonkChecks`, whose root of the fixed
-/// polynomials takes a low-degree extension, and the circuit. Computed once.
+/// feature `plonk-air`: the snippet `PlonkChecks`, whose table of roots of
+/// the fixed polynomials takes a low-degree extension per entry, and the
+/// circuit of each key. Computed once.
+///
+/// The keys are those of the proofs the recursion chain verifies: the base
+/// proof, without obligations, and the proofs of the two-to-one verifier at
+/// [`PLONK_PADDED_HEIGHT`], whose three obligations are direct with two
+/// distinct points and exponent 3. The table has the pairs of equal keys.
 #[cfg(feature = "plonk-air")]
-pub fn plonk() -> &'static (PlonkChecks, Circuit) {
-    static PLONK: std::sync::OnceLock<(PlonkChecks, Circuit)> = std::sync::OnceLock::new();
+pub struct Plonk {
+    pub snippet: PlonkChecks,
+    pub circuits: Vec<(Key, Circuit)>,
+}
+
+#[cfg(feature = "plonk-air")]
+impl Plonk {
+    pub fn circuit(&self, key: Key) -> &Circuit {
+        let circuit = self.circuits.iter().find(|(k, _)| *k == key);
+        &circuit
+            .unwrap_or_else(|| panic!("no circuit for {key:?}"))
+            .1
+    }
+}
+
+#[cfg(feature = "plonk-air")]
+pub fn plonk() -> &'static Plonk {
+    static PLONK: std::sync::OnceLock<Plonk> = std::sync::OnceLock::new();
     PLONK.get_or_init(|| {
-        let log2_n = 14;
-        let circuit = Circuit::new(log2_n);
+        let log2_n = 16;
         let stark = Stark::default();
+        let keys = [
+            Key {
+                log2_padded_height: BASE_PADDED_HEIGHT.ilog2(),
+                term: None,
+            },
+            Key {
+                log2_padded_height: PLONK_PADDED_HEIGHT.ilog2(),
+                term: Some(Term { groups: 2, e: 3 }),
+            },
+        ];
+        let shapes = keys.map(|key| Shape::new(&stark, key));
+        let max_inputs = shapes.iter().map(Shape::num_cells).max().unwrap()
+            + tasm_lib::verifier::plonk::air_inputs::NUM_CIRCUIT_INPUTS;
+        let num_input_rows = max_inputs.div_ceil(3);
+        let circuits = keys
+            .into_iter()
+            .zip(&shapes)
+            .map(|(key, shape)| (key, Circuit::with_shape(log2_n, num_input_rows, shape)))
+            .collect::<Vec<_>>();
         let ldt = stark.ldt(PLONK_PADDED_HEIGHT).unwrap();
         let domain = ldt.initial_domain();
         let mut snippet = PlonkChecks {
             log2_n,
+            num_input_rows,
             log2_domain_length: domain.len().ilog2(),
             domain_offset: domain.offset(),
             degree_bound_dy: stark.ldt_degree_bound(&*ldt).try_into().unwrap(),
-            root_p: Digest::default(),
+            roots: vec![],
         };
-        snippet.root_p = prover::fixed_root(&snippet, &circuit);
-        (snippet, circuit)
+        snippet.roots = circuits
+            .iter()
+            .map(|(key, circuit)| {
+                let code = key_code(key);
+                (
+                    pair_code([code, code]),
+                    prover::fixed_root(&snippet, [circuit, circuit]),
+                )
+            })
+            .collect();
+        Plonk { snippet, circuits }
     })
 }
 
@@ -341,7 +397,7 @@ impl TritonProgram for TwoToOneVerifier {
         let stark_verify = library.import(Box::new(stark_verify));
         #[cfg(feature = "plonk-air")]
         let check_air = {
-            let plonk_checks = library.import(Box::new(plonk().0.clone()));
+            let plonk_checks = library.import(Box::new(plonk().snippet.clone()));
             triton_asm!(
                 push {AIR_RECORD_ADDRESSES[0]}
                 push {AIR_RECORD_ADDRESSES[1]}
@@ -396,14 +452,15 @@ impl SecretWitness for TwoToOneVerifierWitness {
 
     #[cfg(feature = "plonk-air")]
     fn claim(&self) -> Claim {
-        let (snippet, _) = plonk();
+        let snippet = &plonk().snippet;
         let obligations = self
             .plonk_proof()
             .witnesses
             .iter()
             .map(|w| {
                 let num_points = u32::try_from(w.points.len()).unwrap();
-                w.obligation(snippet.degree_bound_dy - 2 + num_points).unwrap()
+                w.obligation(snippet.degree_bound_dy - 2 + num_points)
+                    .unwrap()
             })
             .collect();
         Claim::about_program(&self.program()).with_obligations(obligations)
@@ -447,19 +504,49 @@ impl SecretWitness for TwoToOneVerifierWitness {
 impl TwoToOneVerifierWitness {
     /// The PLONK proof that the AIR relations of both proofs hold, with the
     /// blinding drawn from the seed of [`crate::prover::SEED`].
+    ///
+    /// The input of the circuits comes from a first run of the two-to-one
+    /// verifier without the PLONK proof, which stops when `PlonkChecks` reads
+    /// the first root: the records of both proofs and their regions are in
+    /// memory by then.
     pub fn plonk_proof(&self) -> prover::PlonkProof {
         use tasm_lib::verifier::plonk::air_inputs::AirInputs;
-        let (snippet, circuit) = plonk();
+        use tasm_lib::verifier::plonk::deferred::read_cells;
+        let plonk = plonk();
         let stark = Stark::default();
-        let inputs = [
+        let pairs = [
             (&self.claim_1, &self.proof_1),
             (&self.claim_2, &self.proof_2),
-        ]
-        .map(|(claim, proof)| AirInputs::of(&stark, claim, proof).unwrap());
+        ];
+        let mut state = VMState::new(
+            self.program(),
+            PublicInput::default(),
+            verifier_nondeterminism(self, &pairs),
+        );
+        state
+            .run()
+            .expect_err("the first run needs the PLONK proof");
+        let word = |a: BFieldElement| state.ram.get(&a).copied().unwrap_or_default();
+        let copies = std::array::from_fn::<_, 2, _>(|j| {
+            let record = bfe!(AIR_RECORD_ADDRESSES[j]);
+            let (key, cells) = read_cells(&stark, word, record);
+            let binding =
+                std::array::from_fn(|i| word(record + bfe!((record::BINDING + i) as u64)));
+            let (claim, proof) = pairs[j];
+            let air = AirInputs::of(&stark, claim, proof).unwrap().inputs();
+            (
+                key,
+                prover::CopyInput {
+                    air,
+                    cells,
+                    binding,
+                },
+            )
+        });
         prover::prove(
-            snippet,
-            circuit,
-            [&inputs[0], &inputs[1]],
+            &plonk.snippet,
+            copies.each_ref().map(|(key, _)| plonk.circuit(*key)),
+            copies.each_ref().map(|(_, input)| input),
             crate::prover::SEED,
         )
     }
