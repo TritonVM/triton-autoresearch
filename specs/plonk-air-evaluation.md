@@ -1,19 +1,20 @@
 # PLONK for the Evaluation of the AIR
 
 *Specification of idea I19, 2026-12-26.* Implemented on the branches
-`plonk-air-evaluation` of triton-vm, tasm-lib and this repository (section
+`autoresearch-plonk-air-evaluation` of triton-vm, tasm-lib and this repository (section
 [Implementation](#implementation)). The proof of soundness, the bound on the
 completeness error and the argument for zero-knowledge are in the
 documentation of tasm-lib's module `verifier::plonk`,
 `tasm-lib:tasm-lib/src/verifier/plonk.md`; this page summarizes them.
 Section [Open Items](#open-items) lists what is not settled.
 
-**Status: back to step 3 of the process** (section
-[Measured Result](#measured-result)). The change lowers the maximal row count
-by 3.14 %, but degrades both prover times by 12 % and both peak memories by
-13 % and 39 %, through the prover's commitments to the witnesses of the
-obligations; and the soundness theorem gives no bound in the proven regime at
-padded height $2^{19}$.
+**Status: passed** (section [Measured Result](#measured-result)). The
+proof of $V_2$ has padded height $2^{18}$ instead of $2^{19}$, and the change
+improves the prover times by 46.38 % and 45.08 % and the peak memories by
+43.12 % and 29.53 %; the proof size grows by 21.50 %. A first implementation
+at padded height $2^{19}$ degraded the prover and went back to step 3;
+section [Padded Height 2^18](#padded-height-218) lists what this change adds
+to it.
 
 ## Source
 
@@ -456,7 +457,7 @@ columns, besides the quotient segments. Each new Merkle tree on
 $|D| = 2^{22}$ leaves holds $2^{23}$ digests of 40 bytes, 335,544,320 bytes;
 three hold 1.01 GB. The frugal path peaks at 7.10 GB in row 14 of
 `reports/2026-12-23-univariate-relativity.md`. Row 20 of section
-[Measured Result](#measured-result) measures them.
+[At Padded Height 2^19](#at-padded-height-219) measures them.
 
 **Proof size.** The memory holding the proof and its hints, which the test
 prints, grows from 79,683 to 95,210 words with the three obligations, in
@@ -472,45 +473,45 @@ found no collision of Tip5. Then both inputs satisfy the AIR relation,
 except with probability $\varepsilon_1$ over $\beta, \gamma, r$ and
 $\varepsilon_2$ over $\zeta$:
 
-$$ \varepsilon_1 = \ell_W \frac{6kn + (k - 1) + (kN' - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y - 7}{|\mathbb{E}|} . $$
+$$ \varepsilon_1 = \ell_W \frac{6Kn + (K - 1) + (3mK - 1)}{|\mathbb{E}|} , \qquad \varepsilon_2 = \ell_W \ell_Z \frac{7 d_y - 13}{|\mathbb{E}|} . $$
 
 $\ell_W$ and $\ell_Z$ bound the tuples of polynomials of degree less than
-$d_y$, the degree bound of the obligations of $W$ and $Z$, that agree with the committed words on a $1 - \delta$ fraction of $D$. These
+$d_y - 1$ and $d_y$, the degree bounds of the obligations of $W$ and $Z$,
+that agree with the committed words on a $1 - \delta$ fraction of $D$. These
 lists are fixed when the roots are, before the challenges; the witnesses of
 the obligations lie in them. The fixed tuple $\mathsf{P}$ has one witness.
-The terms of $\varepsilon_1$ are the wiring ($6kn$: $3kn$ for a vanishing
-factor of the accumulator, $3kn$ for the product identity), the batching of
-the gates with $r$ ($k - 1$), and the binding of the inputs ($kN' - 1$).
+The terms of $\varepsilon_1$ are the wiring ($6Kn$), the batching of the
+gates with $r$ ($K - 1$), and the binding of the inputs ($3mK - 1$).
 
-At the workload, $k = 2$, $n = 2^{14}$, $N' = 1034$, $|D| = 2^{22}$ and
-$d_y = 2^{20}$. The STIR optimization of
-`triton-vm:triton-vm/src/stark/soundness_doc.rs` chooses $\eta = 2^{-21}$ in
-the proven and $\eta = 2^{-4.10}$ in the conjectured regime at padded height
-$2^{19}$. A throwaway probe of that file, with the bounds of the
-documentation, gives:
+At padded height $2^{18}$, $K = 2$, $n = 2^{16}$, $m = 3165$,
+$|D| = 2^{21}$ and $d_y = 2^{19}$. The STIR optimization of
+`triton-vm:triton-vm/src/stark/soundness_doc.rs` chooses $\eta = 2^{-20}$ in
+the proven and $\eta = 2^{-4.10}$ in the conjectured regime. Section
+*Soundness* of `plonk.md` computes:
 
 | Regime | $\log_2 \ell_W$ | $\log_2 \ell_Z$ | $\log_2 \varepsilon_1$ | $\log_2 \varepsilon_2$ | $\log_2 \varepsilon_\mathsf{rbr}$ of the proof of $V_2$ |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Proven | 20.00 | 20.00 | $-154.40$ | $-129.19$ | $-84.00$ |
-| Conjectured | 19.06 | 19.06 | $-155.34$ | $-131.07$ | $-142.01$ |
+| Proven | 17.42 | 18.00 | $-154.97$ | $-134.78$ | $-84.00$ |
+| Conjectured | 19.06 | 19.06 | $-153.32$ | $-132.07$ | $-142.54$ |
 
-In the proven regime, $\eta = 2/|D|$ leaves $A = |D|/2 + 1$ agreeing points.
-The Johnson-type bound $|D|(A - B)/(A^2 - |D| B)$ on tuples of degree less
-than $B$ is below $2^{20}$ for $B = d_y$, $2^{42}$ for $B = d_y + 1$, and
-does not apply for $B = d_y + 2$, where $A^2 < |D| B$. With the degree bounds
-$d_y + m$ of the first implementation (rows 18 and 20 of section
-[Measured Result](#measured-result)), the theorem gave no bound in the
-proven regime; the degree bound $d_y$ closes that gap. The chapter
-Obligation Soundness of univariate relativity requires $\eta > 2/|D|$, which
-$\eta = 2/|D|$ violates; the chapter uses it only for
-$\delta < 1 - \sqrt{\rho}$, which holds for $\eta = 2/|D|$ too (open item
-of tasm-lib's `plonk.md`). In the conjectured regime,
-$\varepsilon_2$ exceeds the round-by-round error of the proof of $V_2$ by 11
-bits.
+The direct batch of the three obligations of $V_2$ adds $2^{-110.06}$ in the
+proven and at most $2^{-146.77}$ in the conjectured regime to one round of the
+proof of $V_2$, which leaves its round-by-round error unchanged.
 
-This changes no round of the IOP of Triton VM and no constant of the chapter
-Soundness: $\lambda$ stays 80 in the proven and 136.31 in the conjectured
-regime. What changes is the relation that a proof of $V_2$ attests.
+In the proven regime, $\eta = 2/|D|$ leaves $A = |D|/2 + 1$ agreeing points,
+and the Johnson-type bound gives the list sizes of the table. The chapter
+Obligation Soundness requires $\eta > 2/|D|$, which $\eta = 2/|D|$ violates;
+it uses the requirement only for $\delta < 1 - \sqrt{\rho}$, which holds for
+$\eta = 2/|D|$ too (open item 5 of `plonk.md`). In the conjectured regime,
+$\varepsilon_2$ exceeds the round-by-round error of the proof of $V_2$ by
+10.47 bits (open item 4 of `plonk.md`).
+
+The change to Triton VM's IOP is the leaf layout of section
+[Padded Height 2^18](#padded-height-218), which raises the degree of the
+curve in $\mu$ of Round 4 from 481 to 485. The proven security level stays
+81.54; the conjectured one falls from 135.50 to 135.23 at $N = 2^{28}$
+(chapter STIR Soundness; the report's section Soundness explains the 0.27
+bits and the allowance).
 
 ## Completeness
 
@@ -561,7 +562,87 @@ committed words of a direct obligation only at its first-round queries
   rows of $\mathcal{C}$, but rows cost almost nothing here, and a rotation of
   the wires adds the point $\zeta\omega$ to their obligation.
 
+## Padded Height 2^18
+
+The implementation at padded height $2^{19}$ (section
+[At Padded Height 2^19](#at-padded-height-219)) lowers the rows of $V_2$
+by 3.14 % but leaves its padded height at $2^{19}$, and the prover pays for
+the obligations. At padded height $2^{18}$ the prover's work halves. The
+following changes take $V_2$ there. All are part of this change.
+
+1. **STIR and DEEP in the circuit.** $V_2$ also defers the leaf arithmetic
+   of STIR and the DEEP check of both proofs to the PLONK circuit; the
+   circuit of a key has the gates of the AIR and of these checks
+   (tasm-lib `f43155d0`, `6b6fe5fe`; module `verifier::plonk::deferred`).
+   The test `print_circuit_sizes` counts at most 39,658 rows per proof,
+   so $n = 2^{16}$ for two proofs. The circuit depends on the padded height
+   of the verified proof and on the shape of its obligations, the *key*;
+   $\mathsf{P}$ has 9 columns if both keys are equal and 17 otherwise
+   (`6547adfa`).
+2. **One Lookup Argument between the Processor and Hash Tables** (triton-vm
+   `5b11ac1f`) instead of two evaluation arguments: a permutation of Tip5 in
+   hash mode has one row block in the Hash Table however often the program
+   looks up its input. The nodes of a Merkle tree near its root, opened at
+   many indices, are the common case.
+3. **The instructions `x_absorb_horner3` and `b_absorb_horner10`**
+   (triton-vm `09c848ed`, `6dc13c24`). Each absorbs 10 words into the
+   sponge, folds them into a Horner accumulator as extension-field or
+   base-field coefficients, and reads the next 10 words from secret input.
+   A Merkle leaf of the main or auxiliary table is the hash of the row's
+   words in the order these instructions read them, so that the verifier
+   hashes an opened row and computes its batched value in one pass
+   (`089954f8`; tasm-lib `69faf9a5`, `cbe4b5f9`, `966c80b7`); so is the leaf
+   of an obligation (triton-vm `b12862bf`, tasm-lib `6f4f85e4`).
+4. **A minimum padded height** (triton-vm `b295f420`): the prover pads a
+   proof up to a given padded height, so that the obligations of $V_2$,
+   whose domain the harness fixes for padded height $2^{18}$, are direct.
+5. **One subroutine for the opened rows of every tree height** (tasm-lib
+   `1ba82fd8`), which shortens the program.
+6. **Tighter code in $V_2$** (tasm-lib `6547adfa`): Merkle paths in steps of
+   four, the terminals of the evaluation arguments by `b_horner3`, and the
+   pointers of STIR's deduplication loop on the stack.
+
+The Processor rows of $V_2$ verifying two proofs of $V_2$ with obligations,
+from the VM profiles in `profiles/` (which Git ignores) and row 5 of the
+table of `avorai-k56`:
+
+| After | Processor | Source |
+| :--- | ---: | :--- |
+| items 1, 2, 5 | 290,446 | `profiles/gates-v2.md` |
+| item 3 for the obligations | 259,836 | `profiles/step4-v2.md` |
+| the first three parts of item 6 | 236,294 | `profiles/items123-v2.md` |
+| all items | 229,955 | row 5 |
+
+The harness (commit `bad4652`) builds the circuit of each key and the table
+of roots of $\mathsf{P}$, proves the PLONK proof in two passes, and fixes
+the domain of the obligations for padded height $2^{18}$
+(`PLONK_PADDED_HEIGHT`).
+
 ## Measured Result
+
+Rows 4 to 6 of `measurements/avorai-k56.md`, on the machine `avorai-k56`,
+with the harness `bad46529`: the predecessor of univariate relativity
+(triton-vm `2792b852`, tasm-lib `4ebb4e27`, feature `proof-hints`) in rows
+4 and 6, the candidate (`08dd89bc`, `d08fb219`, feature `precommit-fixed`;
+`b12862bf` and `6547adfa` after the rebase onto I5's last commits) in row 5. The verdict is in
+[reports/2026-12-28-plonk-2pow18.json](../reports/2026-12-28-plonk-2pow18.json),
+the report in
+[reports/2026-12-28-plonk-2pow18.md](../reports/2026-12-28-plonk-2pow18.md).
+
+| Metric | Predecessor, mean | Candidate | Classification |
+| :--- | ---: | ---: | :--- |
+| Time, caching (s) | 30.96 | 16.60 | improves |
+| Memory, caching (GB) | 28.41 | 16.16 | improves |
+| Time, frugal (s) | 33.03 | 18.14 | improves |
+| Memory, frugal (GB) | 7.01 | 4.94 | improves |
+| Maximal row count | 518183 | 249965 | improves |
+| Proof size (bytes) | 757408 | 920288 | degrades |
+
+The chain of recursive proofs settles at padded height $2^{18}$
+($2^{20}, 2^{18}, 2^{18}$), against $2^{19}$ for the predecessor. The Hash
+Table is the tallest, 12,179 rows below $2^{18}$.
+
+### At Padded Height 2^19
 
 Rows 17 to 20 of `measurements/avorai-k48.md`, on the machine `avorai-k48`
 (i9-12900K, 24 threads, Rayon 24, rustc 1.97.1), with the harness
@@ -595,8 +676,10 @@ $\mathbb{E}$ of the three witnesses on $|D| = 2^{22}$ points: their
 codewords, 2.3 GB, and their Merkle trees.
 
 The rule of improvement allows at most 3 % more time and 1 % more memory,
-0.07 GB on the frugal path. So the change goes back to step 3. The
-implementation ideas that remain:
+0.07 GB on the frugal path. So the change went back to step 3, with three
+implementation ideas. The first two are implemented (triton-vm `5278ea17`;
+tasm-lib `c775ce3e`, `b2b8156e`), the third is open, and section
+[Padded Height 2^18](#padded-height-218) adds the rest:
 
 1. **Commit without storing the codewords.** Hash each row as it is
    computed, keep only the upper levels of the trees, and recompute the rows
@@ -611,25 +694,32 @@ implementation ideas that remain:
 
 ## Implementation
 
+The change includes univariate relativity (I5) and the cheaper verifier of
+obligations of section
+[A Cheaper Verifier of Obligations](#a-cheaper-verifier-of-obligations).
+Its branches start from those of I5; the pull requests of I5 merge first.
+
 | Repository | Branch | Commits |
 | :--- | :--- | :--- |
-| triton-vm | `univariate-relativity` | `5817f099` the parallel commitment to the witnesses of obligations |
-| triton-vm | `plonk-air-evaluation`, on `univariate-relativity` | `a1e0ef38` `Stark::trace_domain_len`; `b6986b54` `air_circuit::AIR_CIRCUIT` |
-| tasm-lib | `plonk-air-evaluation`, on `cheaper-obligation-verifier` | `6005c32a` the profile of section [Measurements](#measurements); `5da06249` `PlonkChecks`; `72814d0e` `StarkVerify::deferring_air` and `plonk::air_inputs`; `c13f74eb` `PlonkChecks` reads the records; `6d84d023` the circuit and the prover; `2e8a12e1` the variable zero; `f9161050` the blinders; `dcd0194b` and `2032ce65` the documentation; `cfa23be4` 172 blinding coefficients; then the documentation of the readers' findings |
-| triton-autoresearch | `plonk-air-evaluation` | the feature `plonk-air` of the harness and this specification |
+| triton-vm | `autoresearch-plonk-air-evaluation`, on `autoresearch-univariate-relativity` | `61b053b7` `Stark::trace_domain_len`; `741422e0` `air_circuit::AIR_CIRCUIT`; `5278ea17` commitment without stored codewords; `28af6eea` the commitment to $\mathsf{P}$ before proving; `5b11ac1f` the Lookup Argument of the Hash Table; `09c848ed`, `089954f8`, `6dc13c24` the two instructions and the leaf layout; `b295f420` the minimum padded height; `b12862bf` the leaf layout of obligations; `ab716a59` to `2cfecd2c` tests, constants, proof version 12; `c21376ed` to `75fad178` the specification; `7152df4e` the test of STIR's search |
+| tasm-lib | `autoresearch-plonk-air-evaluation`, on `autoresearch-univariate-relativity` | `b49b8038` to `e57a7be2` the cheaper verifier of obligations; `53976195` to `b2b8156e` `PlonkChecks`, the deferring `StarkVerify`, the circuit, the prover and `plonk.md`; `1ba82fd8` to `6547adfa` the items of section [Padded Height 2^18](#padded-height-218), with the measured prototypes `2e83628e` and `cd4b9400`, which `f43155d0` and `6b6fe5fe` replace; `26e664a7` to `e8f5d106` `plonk.md` at $2^{18}$ and the readers' fixes; `9cd59c71` fingerprints for proof version 12; `01064d66` triton-vm from its branch |
+| triton-autoresearch | `autoresearch-plonk-air-evaluation`, on `autoresearch-univariate-relativity` | the features `plonk-air` and `precommit-fixed` of the harness, the crate `air-audit`, this specification, the report and the rows of the tables of the machines |
 
 ## Open Items
 
 1. The prover's time and memory for the three trees (section
    [Measured Result](#measured-result)).
-2. The proven regime at padded height $2^{19}$: no list bound for the
-   witnesses of $Z$, and $\eta = 2/|D|$ also below what the chapter
+2. The proven regime: $\eta = 2/|D|$ is at the boundary of what the chapter
    Obligation Soundness requires (section [Soundness](#soundness)).
-3. In the conjectured regime, $\varepsilon_2 = 2^{-131.07}$ exceeds the
-   round-by-round error of the proof of $V_2$, $2^{-142.01}$.
+3. In the conjectured regime, $\varepsilon_2 = 2^{-132.07}$ exceeds the
+   round-by-round error of the proof of $V_2$, $2^{-142.54}$.
 4. Obligations on columns in $\mathbb{F}$: $\mathsf{P}$ has nine base-field
    columns, which the obligation format stores as nine elements of
    $\mathbb{E}$, 27 words per row instead of 9.
 5. The chapter Zero-Knowledge of triton-vm does not treat obligations, and
    obligations that are not direct get rounds that reveal more points than
    the blinding covers.
+6. `StirParams::optimal` chooses the $\eta'_i$ of STIR's analysis in one
+   pass; five passes would give 0.64 bits more of conjectured security at
+   $N = 2^{28}$ (chapter STIR Soundness). A change of the analysis, not of
+   the protocol, outside this idea.

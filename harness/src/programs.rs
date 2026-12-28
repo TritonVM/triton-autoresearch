@@ -95,7 +95,8 @@ pub const PLONK_VALUES_ADDRESS: u64 = (3 << 30) + (2 << 16);
 /// The padded height of the proofs of the two-to-one verifier for which the
 /// obligations of its PLONK proof are direct: their domain is the domain of
 /// the low-degree test of a proof of this padded height. The workload has it.
-/// For another padded height, the obligations get rounds.
+/// For a larger padded height, the obligations get rounds; for a smaller
+/// one, the verifier of Triton VM rejects them (`UnsupportedObligation`).
 #[cfg(feature = "plonk-air")]
 pub const PLONK_PADDED_HEIGHT: usize = 1 << 18;
 
