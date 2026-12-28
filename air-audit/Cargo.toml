@@ -1,0 +1,25 @@
+[package]
+name = "air-audit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Mechanized AIR soundness audit of the Processor–Hash Lookup Argument of Triton VM."
+
+# Standalone: not a member of any enclosing workspace.
+[workspace]
+
+[dependencies]
+triton-vm = { path = "../../triton-vm/triton-vm" }
+air = { path = "../../triton-vm/triton-air", package = "triton-air" }
+constraint-circuit = { path = "../../triton-vm/triton-constraint-circuit", package = "triton-constraint-circuit" }
+ndarray = "0.17"
+strum = "0.27"
+num-traits = "0.2"
+
+[profile.dev]
+opt-level = 1
+build-override.opt-level = 3
+
+[profile.test]
+opt-level = 1
+build-override.opt-level = 3
