@@ -1,0 +1,61 @@
+{
+  "name": "funky-instructions",
+  "date": "2026-12-19",
+  "machine": "avorai-k48",
+  "rows": [
+    7,
+    8,
+    9
+  ],
+  "metrics": [
+    {
+      "metric": "TimeCaching",
+      "predecessor_1": 68.93,
+      "predecessor_2": 68.9,
+      "predecessor": 68.92,
+      "candidate": 30.58,
+      "classification": "improves"
+    },
+    {
+      "metric": "MemoryCaching",
+      "predecessor_1": 55.26,
+      "predecessor_2": 55.22,
+      "predecessor": 55.24,
+      "candidate": 28.42,
+      "classification": "improves"
+    },
+    {
+      "metric": "TimeFrugal",
+      "predecessor_1": 66.55,
+      "predecessor_2": 65.96,
+      "predecessor": 66.26,
+      "candidate": 32.63,
+      "classification": "improves"
+    },
+    {
+      "metric": "MemoryFrugal",
+      "predecessor_1": 13.36,
+      "predecessor_2": 13.36,
+      "predecessor": 13.36,
+      "candidate": 7.22,
+      "classification": "improves"
+    },
+    {
+      "metric": "MaxRowCount",
+      "predecessor_1": 637396,
+      "predecessor_2": 637396,
+      "predecessor": 637396,
+      "candidate": 518183,
+      "classification": "improves"
+    },
+    {
+      "metric": "ProofSize",
+      "predecessor_1": 764744,
+      "predecessor_2": 764744,
+      "predecessor": 764744,
+      "candidate": 757568,
+      "classification": "improves"
+    }
+  ],
+  "improves_performance": true
+}
