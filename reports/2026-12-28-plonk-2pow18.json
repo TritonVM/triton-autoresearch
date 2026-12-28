@@ -1,0 +1,61 @@
+{
+  "name": "plonk-2pow18",
+  "date": "2026-12-28",
+  "machine": "avorai-k56",
+  "rows": [
+    4,
+    5,
+    6
+  ],
+  "metrics": [
+    {
+      "metric": "TimeCaching",
+      "predecessor_1": 31.11,
+      "predecessor_2": 30.8,
+      "predecessor": 30.96,
+      "candidate": 16.6,
+      "classification": "improves"
+    },
+    {
+      "metric": "MemoryCaching",
+      "predecessor_1": 28.38,
+      "predecessor_2": 28.43,
+      "predecessor": 28.41,
+      "candidate": 16.16,
+      "classification": "improves"
+    },
+    {
+      "metric": "TimeFrugal",
+      "predecessor_1": 33,
+      "predecessor_2": 33.06,
+      "predecessor": 33.03,
+      "candidate": 18.14,
+      "classification": "improves"
+    },
+    {
+      "metric": "MemoryFrugal",
+      "predecessor_1": 7.01,
+      "predecessor_2": 7,
+      "predecessor": 7.01,
+      "candidate": 4.94,
+      "classification": "improves"
+    },
+    {
+      "metric": "MaxRowCount",
+      "predecessor_1": 518183,
+      "predecessor_2": 518183,
+      "predecessor": 518183,
+      "candidate": 249965,
+      "classification": "improves"
+    },
+    {
+      "metric": "ProofSize",
+      "predecessor_1": 757408,
+      "predecessor_2": 757408,
+      "predecessor": 757408,
+      "candidate": 920288,
+      "classification": "degrades"
+    }
+  ],
+  "improves_performance": true
+}

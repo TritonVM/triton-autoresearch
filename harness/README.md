@@ -89,6 +89,21 @@ each proof's hints, and the nondeterminism writes the hints there; module
 feature. The table does not record the feature, so the report of a
 comparison names it for each side.
 
+### The feature `plonk-air`
+
+The feature `plonk-air` implies `proof-hints`. With it, the two-to-one
+verifier defers the AIR relation of both proofs to a PLONK proof, which
+tasm-lib's `PlonkChecks` checks, and writes three evaluation obligations,
+which the claim of the workload holds:
+
+```sh
+cargo run --release --features plonk-air -- measure <machine alias>
+```
+
+The obligations are direct for proofs of padded height 2¹⁹, the padded height
+of the workload; module `programs` explains this. The profiling binary is
+built with the same feature.
+
 ## Compare
 
 Check out the predecessor in every repository, measure it, check out the
