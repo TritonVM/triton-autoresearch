@@ -226,11 +226,12 @@ for every $c$ and $\pi$.
 1. **Completeness.** If $R(c, \pi)$ holds, then $V_1$ halts on input
    $(c, \pi)$ with the nondeterminism that `StarkVerify::update_nondeterminism`
    supplies.
-2. **Soundness.** If $R(c, \pi)$ does not hold, then for every value of
-   `NonDeterminism`, $V_1$ does not halt on input $(c, \pi)$, except with
-   probability at most $2^{-\lambda}$. The probability is over the random
-   oracle that models Tip5; the exception covers, for example, nondeterministic
-   Merkle authentication paths that collide with honest ones.
+2. **Soundness.** If $V_1$ halts on input $(c, \pi)$ with some value of
+   `NonDeterminism`, then $R(c, \pi')$ holds for a proof $\pi'$ computable
+   from $\pi$ and that value, except with probability at most $2^{-\lambda}$.
+   The probability is over the random oracle that models Tip5; the exception
+   covers, for example, nondeterministic Merkle authentication paths that
+   collide with honest ones.
 
 The proof of agreement goes through the checks of section *Verifier Checks*
 one by one, and names for each the tasm instructions that enforce it. Where the tasm verifier receives a
@@ -409,11 +410,13 @@ passing. The metrics, however, come from the dynamic layout only.
 **The input.** The two proofs that $V_2$ verifies are themselves proofs of
 $V_2$. Define a sequence of proofs as follows. $\pi_0$ is a proof of the base
 program $B$, defined below. For $i \geqslant 0$, $\pi_{i+1}$ is a proof that $V_2$
-accepts two copies of $(\text{claim}_i, \pi_i)$. Let $j$ be the smallest index
-such that $\pi_{j+1}$ and $\pi_j$ have the same padded height. The *workload*
-is the proving of $\pi_{j+1}$: program $V_2$, with two copies of
-$(\text{claim}_j, \pi_j)$ as input. The time, memory and proof-size metrics
-are measured on it.
+accepts two copies of $(\text{claim}_i, \pi_i)$. The sequence
+$(\pi'_i)_{i \geqslant 0}$ is defined in the same way, with base input $n - 1$
+instead of $n$. Let $j$ be the smallest index such that $\pi_{j+1}$ and $\pi_j$
+have the same padded height, and so do $\pi'_{j+1}$ and $\pi'_j$. The
+*workload* is the proving that $V_2$ accepts $(\text{claim}_j, \pi_j)$ and
+$(\text{claim}'_j, \pi'_j)$: two proofs of different claims. The time, memory
+and proof-size metrics are measured on it.
 
 **The base program.** $B$ is the program `FIBONACCI_SEQUENCE` of
 `triton-vm:triton-vm/src/example_programs.rs`, with public input $n$, where $n$ is the
@@ -564,6 +567,7 @@ allowance names it in its commit message.
 | A3 | The number of first-round queries of the low-degree test is derived from the proximity regime for `Stark::security_level`, where the predecessor made 80 queries in both regimes | The change improves performance ([Performance](#2-performance)), for the metrics $H$ and $M_\mathsf{F}$ | Only degradations caused by the additional first-round queries, as the comparison report shows; for idea I2, $H$ by at most 3 % and $M_\mathsf{F}$ by at most 2 % | 2026-12-08, by the driver, in the fork |
 | A4 | The removal of a noticeable disagreement between the VM and the AIR, as defined below | The change improves performance ([Performance](#2-performance)), for all metrics; existing instructions are immutable ([Immutable Parameters](#3-immutable-parameters)) | For the metrics, none: every degradation is permitted, but only if it is caused by the removal, as the comparison report shows; for the instructions, only executions on which the predecessor's VM and AIR disagree | 2026-12-11 |
 | A5 | Batching weights that the verifier derives from one sampled indeterminate per family, instead of sampling one weight per batched object, as defined below | A change preserves soundness only if both security levels are at least as large as at the predecessor ([Soundness](#1-soundness)) | The conjectured security level by at most 1.5 bits at $N = 2^{28}$ and by at most 3 bits at every other trace length of the results table of the chapter on the soundness of the low-degree test, and only by the loss that univariate batching causes, as the comparison report shows; the proven security level not at all | 2026-12-18, by the driver, in the fork; the limit extended to the other trace lengths 2026-12-19, by the driver, in the fork |
+| A6 | Relative access to polynomial commitments (TIP-0010): the instruction `write_pcs`, whose obligations the low-degree test of the program's proof certifies | The change improves performance ([Performance](#2-performance)), for all metrics | Only degradations caused by the instruction, its evaluation argument and the new field of the claim, as the comparison report shows; and the change is merged only together with, or after, a change that uses `write_pcs` and improves performance against the predecessor of both | 2026-12-22, by the driver, in the fork; the merge condition added 2026-12-23, by the driver, in the fork |
 
 *Allowance A2.* A change *enables continuations* if both of the following
 hold after it.
@@ -764,8 +768,8 @@ information. The agent updates the status whenever it changes.
 | I2 | STIR as the/a low-degree test | `triton-vm` commit `553da899`, "feat!: Add STIR as an alternative low-degree test" ([STIR paper](https://eprint.iacr.org/2024/390)) | [specs/stir.md](specs/stir.md) | passed | Jan Ferdinand Sauer's implementation was never merged because other work took priority. The change rebases it onto `master` and brings it into a mergeable state; it does not reimplement STIR |
 | I3 | BEEP: DEEP with $m$ out-of-domain samples instead of one | `ideas/beep.pdf`; [Bloemen–Garreta, ePrint 2026/2930](https://eprint.iacr.org/2026/2930) | | proposed | The abstract says $m = 2$ to 5 suffices in practice. Soundness needs only list decodability, not mutual correlated agreement |
 | I4 | Polygero: batch words with random low-degree polynomial challenges instead of a random linear combination | `ideas/polygero.pdf`; [Frigo–shelat, ePrint 2026/2481](https://eprint.iacr.org/2026/2481) | | proposed | Claims a proximity gap beyond the limits of scalar batching. Related: `ideas/affine-combiners.pdf`, [Chiesa et al., ePrint 2026/2863](https://eprint.iacr.org/2026/2863), affine combiners. BEEP (I3) also has an affine variant |
-| I5 | TIP-0010, Univariate Relativity: give the VM black-box access to polynomial commitments, so that programs can verify polynomial IOPs such as PLONK | `triton-vm:tips/tip-0010/tip-0010.md` | | proposed | TIP status: draft, created 2025-12-13 |
-| I6 | TIP-0008, Continuations: split the execution trace into segments that are proven separately, and link consecutive proofs through a commitment to the VM state | `triton-vm:tips/tip-0008/tip-0008.md` | | proposed | TIP status: draft, created 2023-08-10; [triton-vm#219](https://github.com/TritonVM/triton-vm/pull/219). Allowance A2 covers continuations |
+| I5 | TIP-0010, Univariate Relativity: give the VM black-box access to polynomial commitments, so that programs can verify polynomial IOPs such as PLONK | `triton-vm:tips/tip-0010/tip-0010.md` | [specs/univariate-relativity.md](specs/univariate-relativity.md) | passed (conditional) | TIP status: draft, created 2025-12-13 |
+| I6 | TIP-0008, Continuations: split the execution trace into segments that are proven separately, and link consecutive proofs through a commitment to the VM state | `triton-vm:tips/tip-0008/tip-0008.md` | | proposed | TIP status: draft, created 2023-08-10; [triton-vm#219](https://github.com/TritonVM/triton-vm/pull/219). Allowance A2 covers continuations. Direction, 2026-12-22: each segment is proven relative to a *memory-delta*, the touched addresses with their values before and after the segment, and the 2-to-1 recursion composes the deltas of consecutive segments, checking that the values after the first equal the values before the second where their addresses overlap. The delta is bound to the claim by a polynomial commitment, and the merge checks the composition through evaluation claims about it, which is the mechanism of I5. I6 waits for I5. Potentially useful: `ideas/deep-commitments.pdf` (Szepieniec, *DEEP Commitments and Their Applications*, not peer-reviewed). A segment proof could end with a DEEP commitment, one codeword with an out-of-domain value, instead of STIR, and the merge proof could decide it. The prover then carries one codeword per segment instead of its tables |
 | I7 | LogUp-GKR for the Hash, Cascade and Lookup tables, and possibly the U32 table | [plafer, LogUp-GKR book](https://hackmd.io/@plafer/ByuGXywwC) (from the Miden VM implementation); [Papini–Haböck, ePrint 2023/1284](https://eprint.iacr.org/2023/1284) | | proposed | GKR proves the fractional sums of the lookups, so the prover need not commit to the helper columns. The book contains more details than the paper. Estimate of 2026-12-25, for the S-box lookups of the Hash, Cascade and Lookup tables ([estimate](specs/logup-gkr.md)): GKR replaces 19 auxiliary columns and saves about 5 % prover time, but adds about 37k Processor cycles per recursive verification, which moves the workload's padded height from $2^{19}$ to $2^{20}$. Not implemented. The estimate lists when to investigate again: enough unused rows below the padded height, cheap sumcheck rounds in tasm, a reduction to univariate commitments without extra points, more lookups, or changed metrics |
 | I8 | FRI folding by 4, 8 or 16 per round instead of 2 | agent | | proposed | Fewer folding rounds, hence fewer Merkle trees and authentication paths per query |
 | I9 | WHIR as the low-degree test | [Arnon–Chiesa–Fenzi–Yogev, ePrint 2024/1586](https://eprint.iacr.org/2024/1586) | | proposed | Follows STIR (I2); cheaper verification |
@@ -777,6 +781,10 @@ information. The agent updates the status whenever it changes.
 | I15 | AVX2 backend for the NTT and Tip5 in `twenty-first`, selected at runtime like the existing AVX-512 backend | agent | | proposed | The existing SIMD code needs AVX-512 (Tip5 also needs IFMA and VBMI), which the reference machine (i9-12900K) lacks, so its measurements take the scalar path. Targets prover time only |
 | I16 | Fixes for four defects of the AIR reported against v9.1.0: `recurse` on an empty jump stack, `call` into an argument, `merkle_step` as the first instruction, and empty hash-input padding in the Program Table | `ideas/audit-reports/`; three reports by GitHub user tcp-raw, one from an internal audit | [specs/audit-fixes.md](specs/audit-fixes.md) | passed | Allowance A4 covers the cost of the fixes |
 | I17 | Merkle leafs in bit-reversed order, or in rotated order, where each coset of the trace domain is a run of consecutive leafs | driver, agent | | rejected | No shorter authentication paths, and more rows in the recursive verifier ([report](rejected/2026-12-22-merkle-leaf-order.md)) |
+| I18 | Truncated STIR in the recursive verifier: verify a proof's STIR through round 1 only, and hand the rest to the next proof as an obligation on the committed word $g_1$ with the points and values of round 1 | driver, agent | | proposed | Each proof decides the obligations of its two inner proofs and hands on its own, so the obligations per proof stay at two, and only the last proof of a chain needs the full STIR. Needs obligations on words whose leaves are folding cosets, that is, folding in obligation rounds (I5), and the radius of round 1 for the obligation. Depends on I5 |
+| I19 | One PLONK IOP for both AIR evaluations of the two-to-one verifier, with tuple polynomial commitments (I5): the two instances share the circuit, so selectors and permutation are fixed, and the wires of both instances form one tuple | driver, agent | | proposed | The application of `write_pcs` that allowance A6 waits for. Commitments on the outer domain $D$ make the obligations direct. The open question is the cost of binding the inputs, the out-of-domain rows and the challenges of each inner proof. Depends on I5 |
+| I20 | Cheaper STIR leaf loops: one pass over a leaf instead of two, dot-product instructions for the weighted sums, and nondeterministic hints where a batched check is cheaper than the computation | driver, agent | | shelved | The leaf loops take 33 % of the Processor rows of one verification. `x_invert` is native, so a hint for an inverse saves nothing. Prototype, `tasm-lib` branch `stir-interpolant-hints`: hints of each leaf's interpolant instead of its quotient values give the degree-corrected fold and the check at γ closed forms; per verification −18.2k Processor, −24.0k OpStack, +24.8k Ram rows. With a new instruction `x_horner_pair` (Horner step at two points; `triton-vm` branch `stir-interpolant-hints`, +3 main columns): −16.5k Processor, −18.8k OpStack, +7.8k Ram, +3.9k Hash rows. The leaf format stays values, by the driver's decision. Prover cost of `x_horner_pair`: +2.3 % time (caching), +0.3 % memory, +0.2 % proof size. Shelved 2026-12-24; patches, results and trade-offs in `~/repos/stir-worktrees/shelf/x-horner-pair/` |
+| I21 | Partial unrolling of the recursive verifier: loops instead of fully unrolled code where unrolling gains little | driver | | proposed | The Program table has 140k rows, and the hashing of the program enters the Hash table |
 
 ## 5. Documentation
 

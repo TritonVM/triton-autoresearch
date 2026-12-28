@@ -135,6 +135,8 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "bfieldcodec_derive"
 version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31eeed2785c999e20b91158a336954133e24d7b90d6881f094b7662d27159cfe"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1479,7 +1481,9 @@ dependencies = [
 
 [[package]]
 name = "tasm-lib"
-version = "9.0.0"
+version = "9.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dbf010450316bdfd3000682fd0af1880a5df7bf737ce540b1e9aab45a9fd230d"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -1500,7 +1504,9 @@ dependencies = [
 
 [[package]]
 name = "tasm-object-derive"
-version = "9.0.0"
+version = "9.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78ebd10dc7a90e913ecd540d4b6ae4866b98e97a7eaf4f9482ff487c932ca9c9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1514,7 +1520,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -1719,6 +1725,8 @@ dependencies = [
 [[package]]
 name = "twenty-first"
 version = "3.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "198e5c03123a6f76c9b460d449d1e0b951f85f0df5254e560fb20f142f22667b"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",
@@ -2116,3 +2124,11 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "tasm-lib"
+version = "9.0.0"
+
+[[patch.unused]]
+name = "twenty-first"
+version = "4.0.0"
